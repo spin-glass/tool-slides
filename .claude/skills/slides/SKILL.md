@@ -34,6 +34,7 @@ hooks:
 | `references/agents.md` | Claude Code 以外（Devin CLI など）で使うとき |
 | `references/setup.md` | 置き場所と呼び方の全文（`.venv` の作り方、`imgfig.py` の単体の使い方、部品の CSS と図の置き場） |
 | `design-doc` スキル | 確認型（決めたことを伝えて齟齬を確かめる）と設計書。雛形 `decks/_template_confirm/`、見本 `decks/2026-10-01-invoice-ocr-confirm/` |
+| `references/feedback.md` | tool-slides 自体（スキル・lint・描画・部品）の不具合や改善点を作者に送るとき。利用者に頼まれたときだけ |
 
 ## 規則の要点（lint が block する。一覧は `references/rules.md`）
 
