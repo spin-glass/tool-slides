@@ -34,6 +34,7 @@ hooks:
 | `references/design_doc_guide.md` | 設計書を組み替える前（規約と理由） |
 | `references/confirm_deck.md` | 確認型スライドを作るとき |
 | `references/ng_doc.md`・`references/evidence.md` | 一般論・前置きの辞書、やらないことと理由 |
+| `slides` スキルの `references/feedback.md` | tool-slides 自体（このスキル・check_doc・claims.py など）の不具合や改善点を作者に送るとき。利用者に頼まれたときだけ |
 
 ## 成果物と置き場所（1案件＝1フォルダ `<yyyy-mm-dd>-<kebab-name>/`）
 
