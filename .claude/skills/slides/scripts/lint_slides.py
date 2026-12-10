@@ -7,7 +7,8 @@
   python lint_slides.py --standalone decks/foo/index.qmd  # 本編の各枚の見える文だけを1枚1ファイルに書き出す
                                                  # （_check/standalone/slide-NN.md。他の枚を知らない slide-reader に1枚ずつ読ませる）
   python lint_slides.py                          # decks/**/index.qmd を全部
-  python lint_slides.py --hook                   # Stop hook。git で変更のある deck だけを検査し、
+  python lint_slides.py --hook                   # Stop hook。git で変更のある deck のうち、このセッションが
+                                                 # 書き換えたものだけを検査し（会話の記録で判定。読めなければ全部）、
                                                  # 違反があれば {"decision":"block","reason":...} を出す
 
 画像: `![代替テキスト](パス)` のファイルが無ければ block、代替テキストが空なら warning。
@@ -1103,6 +1104,91 @@ def changed_decks(root: Path) -> list[Path]:
     return sorted(set(paths))
 
 
+# Bash で deck のファイルを書き換えた印。読むだけ（cat・grep・sed -n・lint）のコマンドは数えない
+WRITE_HINT = re.compile(
+    r"open\([^)]*['\"][wa]b?['\"]|\.write\(|write_text|write_bytes|to_csv\(|savefig\("
+    r"|\bsed\s+-i|\bperl\s+-\w*i|\btee\b|\b(?:cp|mv|rm)\s|\bgit\s+(?:checkout|restore)\b"
+    r"|prepare\.py|render_check|quarto\s+render"
+    r"|>>?\s*[\"']?[\w./$-]*\.(?:qmd|csv|py|json|md|ya?ml)\b"
+)
+EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+
+
+def session_decks(transcript: Path, decks: list[Path]) -> list[Path] | None:
+    """decks のうち、このセッションが書き換えたもの。会話の記録が読めなければ None（全部を見る）。
+
+    同じ作業ツリーを複数のセッションが使うと、他のセッションが書きかけのデッキで、触っていないセッションが
+    止められる。持ち主だけを止めるため、記録の tool_use から (1) Edit・Write の file_path がデッキのフォルダの下に
+    ある、(2) Bash のコマンドがデッキのフォルダ名を含むかデッキのフォルダの中で動き、かつ書き換えの印
+    （WRITE_HINT）がある、のどちらかを持ち主とみなす。記録に tool_use が1つも読めないとき（記録の形が変わった
+    など）も None を返す。取りこぼして止めないより、止めすぎる方を選ぶ。
+    """
+    try:
+        text = transcript.read_text(encoding="utf-8", errors="replace")
+    except Exception:
+        return None
+    dirs = {p: p.parent.resolve() for p in decks}
+    names = {d.name for d in dirs.values()}
+    mine: set[Path] = set()
+    seen = 0
+    for line in text.splitlines():
+        if '"tool_use"' not in line:
+            continue
+        try:
+            d = json.loads(line)
+        except Exception:
+            continue
+        content = (d.get("message") or {}).get("content")
+        if not isinstance(content, list):
+            continue
+        uses = [c for c in content if isinstance(c, dict) and c.get("type") == "tool_use"]
+        seen += len(uses)
+        if not any(n in line for n in names):
+            continue
+        cwd = d.get("cwd") or ""
+        for c in uses:
+            inp = c.get("input") or {}
+            for p, dd in dirs.items():
+                if p in mine:
+                    continue
+                if c.get("name") in EDIT_TOOLS:
+                    fp = inp.get("file_path") or inp.get("notebook_path") or ""
+                    if fp and Path(fp).resolve().is_relative_to(dd):
+                        mine.add(p)
+                elif c.get("name") == "Bash":
+                    cmd = str(inp.get("command") or "")
+                    here = bool(cwd) and Path(cwd).resolve().is_relative_to(dd)
+                    if (here or dd.name in cmd) and WRITE_HINT.search(cmd):
+                        mine.add(p)
+    if not seen:
+        return None
+    return sorted(mine)
+
+
+def first_run(session: str, transcript: str) -> bool:
+    """同じ Stop で2回呼ばれたら2回目は何もしない（スキルの frontmatter とユーザー設定の両方に置いた場合）。
+
+    鍵は会話の記録の大きさと更新時刻。Stop で止めて書き直せば記録が伸びるので、次の Stop はまた見る。
+    """
+    try:
+        st = os.stat(transcript)
+    except Exception:
+        return True
+    tag = re.sub(r"[^A-Za-z0-9_-]", "", session) or "default"
+    tmp = Path(tempfile.gettempdir())
+    mark = tmp / f"lint_slides_{tag}_{st.st_size}_{st.st_mtime_ns}.ran"
+    try:
+        os.close(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except FileExistsError:
+        return False
+    except Exception:
+        return True
+    for old in tmp.glob(f"lint_slides_{tag}_*.ran"):
+        if old != mark:
+            old.unlink(missing_ok=True)
+    return True
+
+
 # ---- hook -----------------------------------------------------------------
 def hook_counter(session: str, reset: bool = False) -> int:
     f = Path(tempfile.gettempdir()) / f"lint_slides_{re.sub(r'[^A-Za-z0-9_-]', '', session) or 'default'}.count"
@@ -1122,10 +1208,18 @@ def run_hook() -> int:
     cwd = Path(data.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
     root = repo_root(cwd)
     session = str(data.get("session_id", "default"))
+    transcript = str(data.get("transcript_path") or "")
+    if transcript and not first_run(session, transcript):
+        return 0
     ng = load_ng_words()
 
+    decks = changed_decks(root)
+    if transcript:
+        mine = session_decks(Path(transcript), decks)
+        if mine is not None:
+            decks = mine
     blocks: list[str] = []
-    for p in changed_decks(root):
+    for p in decks:
         deck = parse_deck(p)
         rel = p.relative_to(root) if p.is_relative_to(root) else p
         for i in check_deck(deck, ng, approved_baseline(p)):
