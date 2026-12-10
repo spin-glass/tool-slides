@@ -261,8 +261,22 @@ class TitleStyle(unittest.TestCase):
         self.assertEqual(deck.slides[0].title, "観測と判定を分ける")
         self.assertNotIn(("block", "title-taigen"), found)            # 体言止めは短い見出しの様式では可
         self.assertNotIn(("block", "kicker-missing"), found)
-        _, found = self.deck("", "観測と判定を分ける")
+        # 章ラベルを使うデッキ（1枚でも kicker がある）は、宣言が無くても short。章ラベルの無い枚は block
+        _, found = self.deck("", "観測と判定を分ける {kicker=\"設計\"}\n\n<!-- type: text -->\n\n- 事実\n\n## 修正を始める引き金")
         self.assertIn(("block", "kicker-missing"), found)
+        self.assertNotIn(("warning", "title-style-undeclared"), found)
+
+    def test_undeclared_deck_without_kickers_keeps_sentence(self):
+        """既定が short に変わる前（eb0c6c1）からある、宣言も章ラベルも無いデッキは、上げる前と同じ判定に warning 1件だけ。"""
+        _, found = self.deck("", "検査を1回にまとめると待ち時間が半分になる")
+        self.assertNotIn(("block", "kicker-missing"), found)
+        self.assertNotIn(("block", "title-length"), found)
+        self.assertEqual(found.count(("warning", "title-style-undeclared")), 1)
+        _, found = self.deck("", "観測と判定の2層")   # sentence の決まり（体言止めの block）は効く
+        self.assertIn(("block", "title-taigen"), found)
+        _, found = self.deck("title-style: short\n", "検査を1回にまとめると待ち時間が半分になる")   # 宣言すれば short
+        self.assertIn(("block", "kicker-missing"), found)
+        self.assertNotIn(("warning", "title-style-undeclared"), found)
 
     def test_short_limits(self):
         _, found = self.deck("", "観測と判定を分けて記録し曖昧を状態として扱う設計 {kicker=\"設計\"}")

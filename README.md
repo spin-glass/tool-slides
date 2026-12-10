@@ -57,7 +57,7 @@ Devin は互換として `~/.claude/skills/` を読むので、上のリンク�
 
 ### 見出しの様式と、図解の型を先に当てる（2026-10-25）
 
-- **既定の見出しは「章ラベル＋短い見出し」**: `## 観測と判定を分ける {kicker="設計"}`。章ラベルは見出しの上に小さく橙で出る（`filters/kicker.lua`・`theme/custom.scss`）。見出しは話題を言う1行の句（全角20字以内、体言止め可）、この枚の主張は本文1行目の `[文]{.lead}`。完全文のアクションタイトル（全角40字以内・述語で終える）にするデッキは YAML に `title-style: sentence`（確認型は常にこちら）。lint は様式ごとに見る（`kicker-missing`・`kicker-length`・`title-length`・`title-label`／`title-taigen`）
+- **既定の見出しは「章ラベル＋短い見出し」**: `## 観測と判定を分ける {kicker="設計"}`。章ラベルは見出しの上に小さく橙で出る（`filters/kicker.lua`・`theme/custom.scss`）。見出しは話題を言う1行の句（全角20字以内、体言止め可）、この枚の主張は本文1行目の `[文]{.lead}`。完全文のアクションタイトル（全角40字以内・述語で終える）にするデッキは YAML に `title-style: sentence`（確認型は常にこちら）。lint は様式ごとに見る（`kicker-missing`・`kicker-length`・`title-length`・`title-label`／`title-taigen`）。`title-style` を書かず、本編のどの枚にも章ラベルが無いデッキ（既定が short に変わる前からあるデッキ）は、sentence として見て warning `title-style-undeclared` を1件だけ出す。リポジトリの外の既存のデッキは `title-style: sentence` を足すか、短い見出しに直す
 - **型は図解の部品で描ける形を先に当てる**: 2〜4個の並び＝`cards`（`parts.cards`・`parts.steps`、新設）、流れ・分岐＝`flow`、数＝`number`・`chart`。`text` はどれにも当たらないときだけで、本編の半数を超えると lint が `text-heavy` を出す。公式 Slides 型の見本（カード行・番号付きまとめ・大きな数字）と同じ配置。見本: `decks/2026-10-25-ai-labeling-short`（文献ノートを章ラベル＋短い見出しで11枚、claims.csv 付き）
 - `parts.flow` の2行ラベルは `"1行目\n2行目"` と引用符で書く（箱が行数に合わせて高くなる）。`render_check.sh` は使った tool-slides の版（パスと commit）を最初に出す
 

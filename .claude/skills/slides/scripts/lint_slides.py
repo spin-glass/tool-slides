@@ -725,8 +725,20 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
         issues.append(Issue("block", deck.meta["kind"][0], None, "gate-kind", f"kind は confirm（確認型）だけ: {kind!r}"))
     confirm = kind == "confirm"
     title_limit = LIMITS["confirm_title_chars_block"] if confirm else LIMITS["title_chars_block"]
-    title_style = str(deck.front.get("title-style", "")).strip().strip("\"'") or "short"
-    if title_style not in TITLE_STYLES:
+    title_style = str(deck.front.get("title-style", "")).strip().strip("\"'")
+    if not title_style:
+        # 宣言の無いデッキ: 本編に章ラベルが1つでもあれば short（既定）。1つも無ければ、既定が short に変わる前
+        # （eb0c6c1）からある完全文のデッキとみなして sentence で見て、宣言を促す warning を1件だけ出す
+        main = [s for s in deck.slides if s.level == 2 and not s.appendix]
+        if main and not any(s.kicker for s in main):
+            title_style = "sentence"
+            if not confirm:
+                issues.append(Issue("warning", 1, None, "title-style-undeclared",
+                                    "title-style の宣言が無く、章ラベルも無いので完全文（sentence）として見た。YAML に "
+                                    "`title-style: sentence` を足すか、`## 見出し {kicker=\"章\"}` の短い見出し（short）に直す"))
+        else:
+            title_style = "short"
+    elif title_style not in TITLE_STYLES:
         issues.append(Issue("block", 1, None, "title-style", f"title-style は {' / '.join(TITLE_STYLES)} だけ: {title_style!r}"))
         title_style = "short"
     if confirm:
