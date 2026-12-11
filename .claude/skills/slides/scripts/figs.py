@@ -57,7 +57,7 @@ def timeline(stages: Sequence[tuple], periods: Sequence[str], ax=None):
     for x in range(len(periods)):
         ax.axvline(x, color=LINE, lw=1)
     _bare(ax)
-    plt.tight_layout()
+    ax.figure.tight_layout()   # ax を渡したときも、その図に効かせる
     return ax
 
 
