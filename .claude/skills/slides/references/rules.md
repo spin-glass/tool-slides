@@ -55,6 +55,7 @@ lint では測れないが、スクショで必ず確かめる数値:
 - 図（matplotlib）の文字はスライド上で約20px にする: `_quarto.yml` の `fig-width: 13.3`（幅いっぱい）なら `plt.rcParams["font.size"] = 16`。流れ図の箱の中は20px以上。灰色の文字は `#57606a`（6.4:1）、`#9aa4ae` は枠線と強調しない系列だけ（白地の文字では2.6:1で読めない）。群の色は青 `#0b5cad` と橙 `#b35900`（`imgfig.BLUE` / `imgfig.ORANGE`、scss の `$link-color` / `$accent-2`）。
 - 工程表・関係の向き・横棒は `scripts/figs.py` の `figs.timeline`・`figs.direction`・`figs.bars` で描く（Claude Design の見本と同じ色・文字。手で matplotlib を書き直さない）。最初のセルで `figs.setup()`。
 - 流れ図は `{mermaid}` のセルで描ける（`_quarto.yml` の `mermaid-format: png` で PNG になり、文字がはみ出さない）。先頭に `python3 .claude/skills/design-doc/scripts/check_doc.py --mermaid-init 24px` の1行を置き、色と文字をデッキにそろえる。数値の図は matplotlib。
+- システムの構成図は `archfig.draw`（型 `architecture`）。アイコンは `archfig.py fetch --out <空のフォルダ>` で公式の配布物を取り（中のスクリプトは実行しない）、`archfig.py copy` で使うものだけをデッキの `icons/` に変えずに写す。出所と使う条件は `icons/SOURCE.txt`。一式をリポジトリに入れない。社外に出す資料に使う前は、許可の要否を確かめる。
 - 画像ヒストグラムは1区間1段（`per_bin=(1,1)`）にして写真を約110px以上にする。区間の枚数などの文字は18px以上。
 - 図の高さは手で決めると、本文が1行増えたときに後から下端や出典行に溢れる。`render_check.sh` が、本文が下端を越えた枚・出典行や確認点の帯（`position: absolute` の要素）に重なった枚と、図を何倍にすれば収まるか（`max_height_in` や `figsize` の高さに掛ける値）を出す。
 - **図の大きさはコードで決める。** `{python}` のセルの `#| fig-height: 1.15` は Jupyter 経路では効かず、`_quarto.yml` の既定（13.3×4.4インチ、画面の約3分の1の高さ）で描かれる（lint が cell-fig-size で知らせる）。自前の matplotlib の図は `fig, ax = plt.subplots(figsize=(13.3, 1.15))` で高さを決める。imgfig の図は `max_height_in`、写真1枚の実寸を揃えるなら `thumb_in`。

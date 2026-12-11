@@ -94,8 +94,9 @@ HR_RE = re.compile(r"^\s*(-{3,}|\*{3,}|_{3,})\s*$")
 BULLET_RE = re.compile(r"^\s*([-*+]|\d+[.)])\s+\S")
 META_RE = re.compile(r"<!--\s*(audience|action|minutes|budget|status|decided-by|kind)\s*:\s*(.*?)\s*-->")
 IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)[^)]*\)")
-PLOT_RE = re.compile(r"\b(plt|imgfig|figs|sns|px|go|alt|motion|parts)\.\w|\.plot\(|\.savefig\(")
+PLOT_RE = re.compile(r"\b(plt|imgfig|figs|archfig|sns|px|go|alt|motion|parts)\.\w|\.plot\(|\.savefig\(")
 IMGFIG_RE = re.compile(r"\bimgfig\.\w+_figure\(")
+ARCHFIG_RE = re.compile(r"\barchfig\.draw\(")
 PICK_RE = re.compile(r"すべて|全数|全部|全\d+枚|等間隔|上位|下位|大きい順|小さい順|無作為|抜粋|代表")
 # 画像の中身についての言い切り。縮小した画像では見落としやすい（小さく写るもの、よく似た種）ので、元の大きさで確かめさせる
 ABSOLUTE_RE = re.compile(r"ばかり|[1一]枚も|写っていない|写らない|だけが写|しか写|例外なく|全員|全頭|どれでもない|"
@@ -123,7 +124,9 @@ SLIDE_TYPES = {
     "roles": lambda s: any(".roles" in a for a in s.divs),
     "timeline": lambda s: any("figs.timeline(" in c or "schedule.draw(" in c for _, c in s.cells),
     "direction": lambda s: any("figs.direction(" in c for _, c in s.cells),
-    "chart": lambda s: any(PLOT_RE.search(c) and not IMGFIG_RE.search(c) for i, c in s.cells if not MERMAID_RE.match(i)),
+    "chart": lambda s: any(PLOT_RE.search(c) and not IMGFIG_RE.search(c) and not ARCHFIG_RE.search(c)
+                           for i, c in s.cells if not MERMAID_RE.match(i)),
+    "architecture": lambda s: any(ARCHFIG_RE.search(c) for _, c in s.cells),
     "flow": lambda s: any(MERMAID_RE.match(i) for i, _ in s.cells) or any("parts.flow(" in c for _, c in s.cells),
     "cards": lambda s: any("parts.cards(" in c or "parts.steps(" in c for _, c in s.cells),
     "table": lambda s: any(re.match(r"\s*\|", t) for _, t in s.body) or any("Markdown(" in c for _, c in s.cells),
@@ -133,11 +136,13 @@ TYPE_MARKUP = {
     "pair": ":::: {.columns .pair}", "outcome": "::: {.outcome}", "number": "parts.stat(...) か [値]{.big}",
     "roles": ":::: {.columns .roles}", "timeline": "figs.timeline(...) か schedule.draw(...)", "direction": "figs.direction(...)",
     "chart": "parts.bars(...)・parts.echart_bars(...)・figs.bars(...) か図を描くセル", "flow": "parts.flow(...)（D2）か {mermaid} のセル",
+    "architecture": "archfig.draw(...)",
     "cards": "parts.cards(...) か parts.steps(...)", "table": "Markdown の表",
     "images": "imgfig.*_figure(...) か ![…](…)",
 }
 # 図解の部品で描く型（本編がこれらを使わない text・table ばかりだと、公式 Slides 型の見本より文字だけの枚が増える）
-FIGURE_TYPES = ("cards", "flow", "chart", "number", "timeline", "direction", "images", "pair", "outcome", "roles")
+FIGURE_TYPES = ("cards", "flow", "chart", "number", "timeline", "direction", "architecture", "images", "pair", "outcome",
+                "roles")
 INLINE_STYLE_RE = re.compile(r"\bstyle\s*=\s*[\"']")
 RAW_OPEN_RE = re.compile(r"^\s*<(style|script)\b", re.I)          # 見た目の調整の <style>・<script> は本文として数えない
 # 承認後の変更（budget・タイトル）を本人が承認し直した記録。本人の原文を「」で写す
@@ -871,7 +876,7 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
         elif not s.types and not s.appendix and s.level == 2:
             issues.append(Issue("warning", s.line, s, "type-missing",
                                 "`<!-- type: cards -->` などで、この枚の型を選ぶ（cards・flow・chart・number・pair・outcome・roles・"
-                                "timeline・direction・table・images・text。references/slide_types.md）"))
+                                "timeline・direction・architecture・table・images・text。references/slide_types.md）"))
         elif s.types and status != "ghost" and (s.body or s.cells) and not SLIDE_TYPES[s.types[0]](s):
             issues.append(Issue("warning", s.line, s, "type-markup",
                                 f"型 {s.types[0]} なのに `{TYPE_MARKUP[s.types[0]]}` が無い。型の書き方で書くか、型を選び直す"))
