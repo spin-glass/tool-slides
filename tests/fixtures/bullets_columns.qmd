@@ -4,7 +4,7 @@ title-style: sentence   # 完全文のアクションタイトル（既定は sh
 ---
 
 <!-- audience: 経理部 -->
-<!-- action: 箇条書きの数え方を確かめる -->
+<!-- action: 箇条書きの数え方を確認する -->
 <!-- minutes: 5 -->
 <!-- budget: 2 -->
 <!-- status: approved -->
@@ -21,7 +21,7 @@ title-style: sentence   # 完全文のアクションタイトル（既定は sh
 :::
 ::: {.column width="44%"}
 - 届いた順に読み取る
-- 金額は候補を確かめる
+- 金額は候補を確認する
 - 作業が月内に散る
 :::
 ::::
@@ -40,6 +40,6 @@ title-style: sentence   # 完全文のアクションタイトル（既定は sh
 - 税額を読む
 :::
 ::: {.column width="44%"}
-- 合計だけ確かめる
+- 合計だけ確認する
 :::
 ::::

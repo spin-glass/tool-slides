@@ -316,7 +316,7 @@ def classify(ch: Chapter) -> str:
         return "付録"
     if ch.num == "1":
         # §1 は中身で決める。4つの要点が揃っていれば題が「位置づけ」でも要点。無ければ、題が文書の説明なら前置き、そうでなければ
-        # 位置で要点とみなし summary-items が無い項目を知らせる
+        # 位置で要点とみなし summary-items が無い項目を通知する
         if not ch.summary_missing:
             return "要点"
         return "前置き" if META_HEADING_RE.search(ch.title) else "要点"
@@ -622,7 +622,7 @@ def project_ng(path: Path) -> list[tuple[str, str, Path]]:
 
 
 def recounted_numbers(lines: list[str], chapters: list[Chapter], skip: set[int]) -> list[tuple[int, str, int]]:
-    """本文の「N点」「N件」「Nつ」が、同じ章の表の行数と同じもの。(行, 語, 表の開始行)。skip の行（table-dup で知らせた）は除く。"""
+    """本文の「N点」「N件」「Nつ」が、同じ章の表の行数と同じもの。(行, 語, 表の開始行)。skip の行（table-dup で通知した）は除く。"""
     out = []
     for k, c in enumerate(chapters):
         end = chapters[k + 1].line - 1 if k + 1 < len(chapters) else len(lines)
@@ -678,7 +678,7 @@ def analyze(path: Path, ng: dict[str, list[re.Pattern]] | None = None):
         # 助言（info）にとどめる。4行は全部の文書に要るわけではなく（未決の一覧を付録に持つ文書・決定の無い文書）、
         # warning にすると毎回「無視してよい」と判断する手間が要った（2026-10-08）
         findings.append(Finding("info", c1.line, "summary-items",
-                                f"（助言）§1 に{'・'.join(c1.summary_missing)}が見当たらない。読み手が §1 だけで判断できるか確かめる。"
+                                f"（助言）§1 に{'・'.join(c1.summary_missing)}が見当たらない。読み手が §1 だけで判断できるか確認する。"
                                 "要るなら、何を変えるか・次へ進む条件（値か「原文に無い」）・まだ決めていない点・決めたこと、の行を置く"))
     if c1 and c1.kind == "要点" and c1.rows_max > lim["summary_rows_warn"]:
         findings.append(Finding("warning", c1.line, "summary-rows",

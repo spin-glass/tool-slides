@@ -21,7 +21,7 @@ import imgfig
 imgfig.grid_figure(items);
 ```
 
-- 牛が写る`{python} len(cows)`枚は、1枚ずつ元の写真で確かめた
+- 牛が写る`{python} len(cows)`枚は、1枚ずつ元の写真で確認した
 - 1枚目は牧場の写真
 
 [`{python} imgfig.pick_note(12, 12)`]{.source}

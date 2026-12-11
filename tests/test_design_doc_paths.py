@@ -1,4 +1,4 @@
-"""design-doc の検査のうち、2026-10-08 の改稿（判定仕様と表を持つ長い設計書）から足した・直したものを確かめる。
+"""design-doc の検査のうち、2026-10-08 の改稿（判定仕様と表を持つ長い設計書）から足した・直したものを確認する。
 
     erDiagram の { … } をラベルとして読まない、表にあることを隣の段落に書く（table-dup）、
     §1 の4項目は助言（summary-items）、付録への入口（appendix-scatter）、読む人ごとの経路の長さ（path-long）と
@@ -19,7 +19,7 @@ import structure  # noqa: E402
 
 def para(i: int) -> str:
     """数字と担当を含む、削除候補にならない段落（約70字）。"""
-    return (f"経理課が{i}日目に「保留」の項目を{10 + i}分で確かめ、週次で誤りの記録を見直す。"
+    return (f"経理課が{i}日目に「保留」の項目を{10 + i}分で確認し、週次で誤りの記録を見直す。"
             "情報システム課は月次で閾値を評価し、承認を経て反映する。")
 
 
@@ -87,9 +87,9 @@ class TableDup(Doc):
 
 | 種類 | 直し方 | 担当 |
 |---|---|---|
-| 金額 | 原本と照らす | 経理課 |
-| 日付 | 原本と照らす | 経理課 |
-| 取引先 | 台帳と照らす | 経理課 |
+| 金額 | 原本と照合する | 経理課 |
+| 日付 | 原本と照合する | 経理課 |
+| 取引先 | 台帳と照合する | 経理課 |
 
 表1 読み誤りの直し方（3種類）
 
@@ -121,7 +121,7 @@ class SummaryAndAppendix(Doc):
         self.assertIn("助言", found[0].message)
 
     def test_appendix_entry_in_summary_is_enough(self):
-        refs = "\n\n".join(f"項目{i}の閾値は未確定である（付録B）。経理課が{i}日目に確かめる。" for i in range(6))
+        refs = "\n\n".join(f"項目{i}の閾値は未確定である（付録B）。経理課が{i}日目に確認する。" for i in range(6))
         base = "# 架空\n\n## 1. 要点\n\n{s1}\n\n## 2. 運用\n\n" + refs + "\n\n## 付録B 未確定の値\n\n| 値 | 担当 |\n|---|---|\n| 閾値 | 経理課 |\n"
         self.assertEqual(len(self.issues(self.doc(base.format(s1="手入力を OCR に変える。")), "appendix-scatter")), 1)
         # 件数が無くても、§1 に付録への入口があれば出さない（件数は §1 の「まだ決めていない点」と二重になる）
@@ -166,7 +166,7 @@ class WritingPatterns(Doc):
 
     def test_excuse_paren(self):
         p = self.doc("# 架空\n\n## 1. 取り込み\n\n請求書は日次で取り込む（月次では締めに間に合わないため）。"
-                     "金額は原本と照らす（台帳では確認できない）。担当は経理課（課長が決める）。\n")
+                     "金額は原本と照合する（台帳では確認できない）。担当は経理課（課長が決める）。\n")
         found = self.issues(p, "excuse-paren")
         self.assertEqual(len(found), 1)
         self.assertIn("2か所", found[0].message)
@@ -204,7 +204,7 @@ class WritingPatterns(Doc):
         self.assertEqual(self.issues(self.doc(head.format(extra="| 関連文書 | 無い |\n| 版 | 1.0（2026-10-08） |")), "doc-header"), [])
 
     def test_opaque_id_includes_decision_numbers(self):
-        body = "\n\n".join(f"経理課が{i}日目に確かめる（決定#{i + 10}）。" for i in range(6))
+        body = "\n\n".join(f"経理課が{i}日目に確認する（決定#{i + 10}）。" for i in range(6))
         found = self.issues(self.doc("# 架空\n\n## 1. 運用\n\n" + body + "\n"), "opaque-id")
         self.assertEqual(len(found), 1)
         self.assertIn("#10", found[0].message)

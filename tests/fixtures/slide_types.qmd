@@ -4,7 +4,7 @@ title-style: sentence   # 完全文のアクションタイトル（既定は sh
 ---
 
 <!-- audience: 開発チーム -->
-<!-- action: 型の検査を確かめる -->
+<!-- action: 型の検査を確認する -->
 <!-- minutes: 5 -->
 <!-- budget: 7 -->
 <!-- status: approved -->

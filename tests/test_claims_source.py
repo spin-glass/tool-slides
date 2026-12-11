@@ -1,4 +1,4 @@
-"""主張の表を出典と照らす検査（claims.py の path・rev・quote）と、claims: required（lint_slides.py）を確かめる。
+"""主張の表を出典と照合する検査（claims.py の path・rev・quote）と、claims: required（lint_slides.py）を確認する。
 
 題材は架空。出典は一時フォルダの git リポジトリに作る。
     .venv/bin/python -m unittest discover -s tests -v
@@ -154,8 +154,8 @@ class ClaimsTableWithoutDeclaration(unittest.TestCase):
             deck = Path(d) / "index.qmd"
             deck.write_text("---\ntitle: 架空\n---\n\n<!-- audience: 経理部 -->\n<!-- action: 承認する -->\n<!-- minutes: 5 -->\n"
                             "<!-- budget: 2 -->\n<!-- status: approved -->\n\n## 請求書は OCR で読み取ると決めました\n\n"
-                            "<!-- claims: C1 -->\n\n- 経理課が保留の項目だけを確かめる\n\n## 読み誤りは月末に経理課が直します\n\n"
-                            "- 原本と照らして直す\n", encoding="utf-8")
+                            "<!-- claims: C1 -->\n\n- 経理課が保留の項目だけを確認する\n\n## 読み誤りは月末に経理課が直します\n\n"
+                            "- 原本と照合して直す\n", encoding="utf-8")
             (Path(d) / "claims.csv").write_text(
                 "id,doc,section,claim,status,evidence,owner,target,note\n"
                 "C1,運用設計,§2,請求書は OCR で読み取る,方針,,,deck,\n", encoding="utf-8")

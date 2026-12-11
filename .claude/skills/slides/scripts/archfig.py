@@ -24,7 +24,7 @@
   プロダクト名を書く（アイコンがプロダクトと合わなければ止める）
 - `枠 名 列,行 見出し [札]`: プロジェクト・環境の囲み。`[青]` は線を引かずに薄い青の地で塗る。`[灰]` の枠の中の箱は灰
 - `矢印 名 > 名 文字 [印]`: `>` は右の箱へ、`<` は左の箱へ、`<>` は両向き。文字は省略できる
-- 札と印: `灰`＝今の仕組み（灰の地）、`点線`＝まだ無い・確かめていない（橙の点線）。箱と枠のそれ以外の `[…]` は
+- 札と印: `灰`＝今の仕組み（灰の地）、`点線`＝まだ無い・確認していない（橙の点線）。箱と枠のそれ以外の `[…]` は
   橙の札（点線も付く。「未作成」「未確認」など理由を書く）。矢印の印は `灰`・`点線` だけ
 - 頭の行: `幅`（図の幅、インチ。既定13.3）・`列幅`（列の幅の比）・`列間`・`行高`・`行間`（1つか、列・行ごと）・
   `凡例`（何行でも）・`凡例の位置 列,行`（空いたマスに置く。既定は図の下）・`表示の幅`（インチ。`幅` で組んだ図を、
@@ -133,14 +133,14 @@ URLS = {
     "google-cloud-product-icons.pdf": "https://services.google.com/fh/files/misc/google-cloud-product-icons.pdf",
 }
 NOTICE = """\
-使う条件（<確かめた日> に確かめた）
+使う条件（<確認した日> に確認した）
 - 用途: 公式のページ（https://cloud.google.com/icons）は「図、技術ドキュメントなど」に使うアイコンとして配っている
 - zip・PDF に使用許諾の文書は無い。ページの下に Google 利用規約（https://policies.google.com/terms）と
   Google Cloud のプロダクトの規約（https://cloud.google.com/product-terms）へのリンクがある
 - ブランドの指針（https://about.google/brand-resource-center/brand-elements/#product-icons）: 形と色を変えない。
   何のアイコンか分かる情報を添える。新しいアイコンを使う（旧アイコンの zip は使わない）。
   自分の作品に使うときは Partner Marketing Hub で許可を申請する、とある
-- このため: 社内の資料に、プロダクト名を添えて、変えずに使う。社外に出す資料に使う前は、許可の要否を確かめる。
+- このため: 社内の資料に、プロダクト名を添えて、変えずに使う。社外に出す資料に使う前は、許可の要否を確認する。
   一式を公開のリポジトリに置かない（デッキの icons/ に、使うものだけを置く）
 """
 
@@ -368,7 +368,7 @@ def _validate(d: Diagram) -> None:
         if b.icon is None:
             continue
         if b.icon not in CATALOG:
-            raise ArchError(f"{b.line}行目: 知らないアイコンのキー {b.icon!r}。`python3 archfig.py list` で確かめる")
+            raise ArchError(f"{b.line}行目: 知らないアイコンのキー {b.icon!r}。`python3 archfig.py list` で確認する")
         p = product_of(b.title)
         if p is None:
             raise ArchError(f"{b.line}行目: 箱 {b.id} の名前の先頭に、アイコン {b.icon} が何のプロダクトかを書く"
@@ -535,7 +535,7 @@ def _render(fig, d: Diagram, lay: Layout, icons: Path, k: float = 1.0):
     ax.set_autoscale_on(False)
     ax.axis("off")
     renderer = fig.canvas.get_renderer()
-    texts: list[tuple[str, str, Bbox]] = []          # (持ち主, 説明, 範囲)
+    texts: list[tuple[str, str, Bbox]] = []          # (どの箱・枠・矢印の文字か, 説明, 範囲)
     lh = SIZE * LINE_H / 72
 
     def badge(x, y, s, ha, owner):
@@ -574,7 +574,7 @@ def _render(fig, d: Diagram, lay: Layout, icons: Path, k: float = 1.0):
                                      lw=1.6 * k, color=color, ls=DASH if e.dashed else "-", shrinkA=0, shrinkB=0,
                                      zorder=2))
         if e.label:
-            # 置き場は最も長い区間の上。中ほどから順に、箱にもほかの文字にも重ならない所を探す
+            # 置く位置は最も長い区間の上。中ほどから順に、箱にもほかの文字にも重ならない所を探す
             seg = max(zip(pts, pts[1:]), key=lambda s: abs(s[0][0] - s[1][0]) + abs(s[0][1] - s[1][1]))
             t = ax.text(0, 0, e.label.replace("／", "\n"), ha="center", va="center", fontsize=fs,
                         color=ORANGE if e.dashed else INK, linespacing=LINE_H, zorder=5,
@@ -586,7 +586,7 @@ def _render(fig, d: Diagram, lay: Layout, icons: Path, k: float = 1.0):
                         and not any(_overlap(bb, q) for _, _, q in texts):
                     break
             else:
-                raise ArchError(f"{e.line}行目: 矢印 {e.a} > {e.b} の文字「{e.label}」の置き場が無い（箱か文字に重なる）。"
+                raise ArchError(f"{e.line}行目: 矢印 {e.a} > {e.b} の文字「{e.label}」を置く位置が無い（箱か文字に重なる）。"
                                 "列間（行間）を広げるか、文字を短くする（`／` で改行できる）")
             texts.append((f"{e.a}>{e.b}", f"矢印の文字「{e.label}」", bb))
 
@@ -701,7 +701,7 @@ def copy(src: Path, dst: Path, keys: list[str]) -> None:
     src, dst = src.expanduser(), dst.expanduser()
     bad = [k for k in keys if k not in CATALOG]
     if bad:
-        raise SystemExit(f"知らないキー {bad}。`python3 archfig.py list` で確かめる")
+        raise SystemExit(f"知らないキー {bad}。`python3 archfig.py list` で確認する")
     dst.mkdir(parents=True, exist_ok=True)
     for k in keys:
         f = src / "png" / f"{k}.png"
@@ -728,7 +728,7 @@ def list_keys() -> None:
     print("アイコンのキー（unique＝プロダクト固有、category＝分類）")
     for key, (kind, d) in sorted(CATALOG.items()):
         print(f"  {key:28} {kind:9} {d}")
-    print("\nプロダクト名 → キー（箱の名前の先頭に書いたプロダクト名で、アイコンが合うかを確かめる）")
+    print("\nプロダクト名 → キー（箱の名前の先頭に書いたプロダクト名で、アイコンが合うかを確認する）")
     for name, key in sorted(PRODUCTS.items()):
         print(f"  {name:32} {key}")
 

@@ -1,4 +1,4 @@
-"""parts.py（図解型の部品）の HTML が期待どおりに出ることを確かめる。D2 の描画（parts.flow）は node が要るので、ここでは
+"""parts.py（図解型の部品）の HTML が期待どおりに出ることを確認する。D2 の描画（parts.flow）は node が要るので、ここでは
 前処理（2行ラベルの箱の高さ）だけを見る。
 
     python3 -m unittest discover -s tests -v

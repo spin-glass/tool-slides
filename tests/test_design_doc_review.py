@@ -1,4 +1,4 @@
-"""design-doc の構造の検査のうち、本文のレビュー（2026-10-06）から足した3つを確かめる。
+"""design-doc の構造の検査のうち、本文のレビュー（2026-10-06）から足した3つを確認する。
 
     .venv/bin/python -m unittest discover -s tests -v
 """
