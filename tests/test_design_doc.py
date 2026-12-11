@@ -16,7 +16,7 @@ import structure  # noqa: E402
 import verbosity  # noqa: E402
 import lint_slides as lint  # noqa: E402
 
-NG = lint.load_ng_words()
+NG = lint.load_ng_words(lint.NG_WORDS_FILE)   # 利用者ごとの辞書は足さない（手元の設定で結果を変えない）
 FIX = ROOT / "tests/fixtures"
 
 
@@ -45,7 +45,7 @@ class ConfirmDeck(unittest.TestCase):
         text = lint.title_list(lint.parse_deck(FIX / "confirm/index.qmd"))
         self.assertIn("確認点: 現行の説明に違いがないか", text)
         self.assertIn("主張: C1", text)
-        self.assertIn("型: confirm", text)
+        self.assertIn("種類: confirm", text)
 
     def test_ghost_confirm_template_has_check_comments(self):
         deck = lint.parse_deck(ROOT / "decks/_template_confirm/index.qmd")

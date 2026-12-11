@@ -6,6 +6,7 @@
   python lint_slides.py --titles decks/foo/index.qmd  # タイトル連読リストのみ（ゴーストデッキ承認用）
   python lint_slides.py --standalone decks/foo/index.qmd  # 本編の各枚の見える文だけを1枚1ファイルに書き出す
                                                  # （_check/standalone/slide-NN.md。他の枚を知らない slide-reader に1枚ずつ読ませる）
+  python lint_slides.py --text 説明.md             # qmd 以外の文（シートの見出し・説明の文・返事の下書き）に語の検査だけ
   python lint_slides.py                          # decks/**/index.qmd を全部
   python lint_slides.py --hook                   # Stop hook。git で変更のある deck のうち、このセッションが
                                                  # 書き換えたものだけを検査し（会話の記録で判定。読めなければ全部）、
@@ -92,7 +93,8 @@ DIV_CLOSE_RE = re.compile(r"^\s*(:{3,})\s*$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 HR_RE = re.compile(r"^\s*(-{3,}|\*{3,}|_{3,})\s*$")
 BULLET_RE = re.compile(r"^\s*([-*+]|\d+[.)])\s+\S")
-META_RE = re.compile(r"<!--\s*(audience|action|minutes|budget|status|decided-by|kind)\s*:\s*(.*?)\s*-->")
+META_RE = re.compile(r"<!--\s*(audience-knows|audience-cares|audience-does|audience|action|minutes|budget|status|decided-by|kind|asks|terms)"
+                     r"\s*:\s*(.*?)\s*-->")
 IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)[^)]*\)")
 PLOT_RE = re.compile(r"\b(plt|imgfig|figs|archfig|sns|px|go|alt|motion|parts)\.\w|\.plot\(|\.savefig\(")
 IMGFIG_RE = re.compile(r"\bimgfig\.\w+_figure\(")
@@ -113,6 +115,22 @@ CLAIMS_RE = re.compile(r"<!--\s*claims\s*:\s*([^>]*?)\s*-->")        # この枚
 CHECK_COMMENT_RE = re.compile(r"<!--\s*check\s*:\s*(.*?)\s*-->")     # ゴースト段階の確認点
 TBD_RE = re.compile(r"\[([^\]]*)\]\{[^}]*\.tbd\b[^}]*\}")               # まだ決めていない値（灰の点線の枠）
 UNDECIDED_WORDS_RE = re.compile(r"未決|未定|確認中|決めていない|要確認")
+# ---- 利用者の指摘（受信箱 #16。決まりがあっても繰り返された指摘）から足した検査 ----
+# 読み手に決めさせる言い方。許すのは、デッキの頭に依頼者の言葉を残したときだけ（<!-- asks: decide（依頼者「…」） -->）
+ASK_DECIDE_RE = re.compile(r"決めてください|選んでください|判断してください|ご判断|決めていただ|選んでいただ|判断いただ|"
+                           r"どちらにするか|どれにするか|伺いたいこと")
+ASKS_OK_RE = re.compile(r"\bdecide\b")
+# 聞き手が見たか分からない資料・経緯への参照
+BACKREF_RE = re.compile(r"\d{1,2}[-/]\d{1,2}\s*の(?:見積|資料|案|一覧|データ|分)|先日の|前回の|先ほどの|この前の|以前お(?:見せ|送り|渡し)")
+# 作り手が付けた呼び名の形（「P群」「後半組」「表B」「案A」）。許すのは <!-- terms: 語＝聞き手がふだん使う語である根拠 --> に書いた語だけ
+COINED_RE = re.compile(r"(?<![A-Za-z])[A-Z]{1,2}(?:群|系|組)|(?:前半|後半)組|(?:表|案|群|パターン)\s?[A-Z](?![A-Za-z])")
+# 割合・増減の数字（何件中かを添える）
+RATIO_RE = re.compile(r"\d(?:\.\d+)?\s*(?:[%％]|割|ポイント|pt\b)|\d+(?:\.\d+)?\s*倍")
+DENOM_RE = re.compile(r"\d[\d,]*\s*(?:件|枚|人|社|回|個|行|本|台|店|名|通|問|票|例|日|週|か月|ヶ月|年)\s*(?:中|のうち|から)|"
+                      r"全\s*\d|計\s*\d|[Nn]\s*[=＝]\s*\d|\d\s*/\s*\d")
+AUDIENCE_FIELDS = ("audience-knows", "audience-cares", "audience-does")
+USER_NG_FILE = Path(os.environ.get("TOOL_SLIDES_NG_WORDS") or Path.home() / ".config" / "tool-slides" / "ng_words.md")
+
 # スライドの型（Claude Design「スライド型見本」。references/slide_types.md）。型ごとに、本文に必要な書き方
 TYPE_RE = re.compile(r"<!--\s*type\s*:\s*(.*?)\s*-->")
 MERMAID_RE = re.compile(r"^\{mermaid")
@@ -202,8 +220,18 @@ def is_hiragana(ch: str) -> bool:
 
 
 # ---- NG 辞書 --------------------------------------------------------------
-def load_ng_words(path: Path = NG_WORDS_FILE) -> dict[str, list[re.Pattern]]:
-    """ng_words.md の ```ng:<class> フェンス内を1行1正規表現として読む。"""
+def load_ng_words(path: Path | None = None) -> dict[str, list[re.Pattern]]:
+    """ng_words.md の ```ng:<class> フェンス内を1行1正規表現として読む。
+
+    path を渡さなければ、スキルの辞書に、利用者ごとの辞書（USER_NG_FILE。既定は ~/.config/tool-slides/ng_words.md、
+    環境変数 TOOL_SLIDES_NG_WORDS で替えられる）を足して返す。利用者が「この語を使わない」と決めた語は、
+    そのファイルの ```ng:banned に1行足す（block になる）。記憶に書くだけでは検査が変わらない。
+    """
+    if path is None:
+        classes = load_ng_words(NG_WORDS_FILE)
+        for cls, pats in load_ng_words(USER_NG_FILE).items():
+            classes.setdefault(cls, []).extend(pats)
+        return classes
     classes: dict[str, list[re.Pattern]] = {}
     if not path.exists():
         return classes
@@ -765,6 +793,16 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
                                 "motion: false のデッキでは段階送り（fragment・data-ig-step・並び替え・incremental）をせず、最初から全部"
                                 "（並び替えは後の順）で出る。クリックで出す前提の本文・ノートを、全部が見えている枚として読み直す"))
     has_undecided = any(s.undecided for s in deck.slides)
+    asks_ok = bool(ASKS_OK_RE.search(deck.meta.get("asks", (0, ""))[1]))
+    allowed_terms = {t.split("＝")[0].split("=")[0].strip().replace(" ", "")
+                     for t in re.split(r"[、,]", deck.meta.get("terms", (0, ""))[1]) if t.strip()}
+    if "audience" in deck.meta and status == "approved":
+        missing = [k for k in AUDIENCE_FIELDS if not deck.meta.get(k, (0, ""))[1]]
+        if missing:
+            issues.append(Issue("warning", deck.meta["audience"][0], None, "audience-detail",
+                                f"聞き手の欄が無い（{'、'.join(missing)}）。`<!-- audience-knows: 見た資料・ふだん使う語 -->`、"
+                                "`<!-- audience-cares: 関心 -->`、`<!-- audience-does: この資料で何をするか（知っておく・確かめる・作業する） -->` "
+                                "を頭に書き、slide-reader にも渡す"))
     claims, claim_errors, claim_warns = load_claims_for(deck.path.parent)
     # claims.csv があるデッキは `claims: required` と同じに扱う。表があるのに宣言が無いと claims の無い枚が通り、
     # 表の note に書かれた誤りを読まずに済ませられた（2026-10-08）
@@ -818,7 +856,7 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
     plain_slides = [t for t in typed if t.types[0] in ("text", "table") and not (t.figures or t.images)]
     if len(typed) >= 4 and len(plain_slides) * 2 > len(typed):
         issues.append(Issue("warning", plain_slides[0].line, plain_slides[0], "text-heavy",
-                            f"本編{len(typed)}枚のうち{len(plain_slides)}枚が文字だけ（型 text・table、図なし）。3点の並列は cards、"
+                            f"本編{len(typed)}枚のうち{len(plain_slides)}枚が文字だけ（種類 text・table、図なし）。3点の並列は cards、"
                             "段階・分岐は flow、数は number・chart にできないかを枚ごとに見直す（references/slide_types.md）"))
 
     hedge_total = 0
@@ -869,17 +907,17 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
         unknown_types = [t for t in s.types if t not in SLIDE_TYPES]
         if unknown_types:
             issues.append(Issue("block", s.line, s, "type-unknown",
-                                f"知らない型 {', '.join(unknown_types)}。{'/'.join(SLIDE_TYPES)} から選ぶ（references/slide_types.md）"))
+                                f"知らない種類 {', '.join(unknown_types)}。{'/'.join(SLIDE_TYPES)} から選ぶ（references/slide_types.md）"))
         elif len(s.types) > 1:
             issues.append(Issue("block", s.line, s, "type-multiple",
-                                f"型が{len(s.types)}つ（{', '.join(s.types)}）。1枚に1つ。主のほうを書くか、主張が2つなら枚を分ける"))
+                                f"種類が{len(s.types)}つ（{', '.join(s.types)}）。1枚に1つ。主のほうを書くか、主張が2つなら枚を分ける"))
         elif not s.types and not s.appendix and s.level == 2:
             issues.append(Issue("warning", s.line, s, "type-missing",
-                                "`<!-- type: cards -->` などで、この枚の型を選ぶ（cards・flow・chart・number・pair・outcome・roles・"
+                                "`<!-- type: cards -->` などで、この枚の種類を選ぶ（cards・flow・chart・number・pair・outcome・roles・"
                                 "timeline・direction・architecture・table・images・text。references/slide_types.md）"))
         elif s.types and status != "ghost" and (s.body or s.cells) and not SLIDE_TYPES[s.types[0]](s):
             issues.append(Issue("warning", s.line, s, "type-markup",
-                                f"型 {s.types[0]} なのに `{TYPE_MARKUP[s.types[0]]}` が無い。型の書き方で書くか、型を選び直す"))
+                                f"種類 {s.types[0]} なのに `{TYPE_MARKUP[s.types[0]]}` が無い。その種類の書き方で書くか、種類を選び直す"))
         if known_classes is not None:
             unknown_cls = [(ln, c) for ln, c in used_classes(s) if c not in known_classes
                            and c not in BUILTIN_CLASSES and not c.startswith(BUILTIN_PREFIXES)]
@@ -925,6 +963,46 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
                 if m:
                     issues.append(Issue("warning", ln, s, "buzzword",
                                         f"`{m.group(0)}`。具体的な対象・数値に置き換える"))
+        for ln, t in unquoted:
+            for p in ng.get("tone", []):
+                m = p.search(t)
+                if m:
+                    issues.append(Issue("warning", ln, s, "tone",
+                                        f"上からの言い方に読める `{m.group(0)}`。何をするか・相手に何が変わるかを言う"))
+        for ln, t in unquoted:
+            for p in ng.get("banned", []):
+                m = p.search(t)
+                if m:
+                    issues.append(Issue("block", ln, s, "banned-word",
+                                        f"使わないと決めた語 `{m.group(0)}`（利用者の辞書 {USER_NG_FILE}）。別の語で言う"))
+        if not s.appendix:
+            for ln, t in unquoted + [(ln, QUOTE_RE.sub("", strip_md(c))) for ln, c in s.checks]:
+                m = ASK_DECIDE_RE.search(t)
+                if m and not asks_ok:
+                    issues.append(Issue("block", ln, s, "asks-decision",
+                                        f"読み手に決めさせる言い方 `{m.group(0)}`。決めたことを伝えて、違いがあれば言ってもらう形にする"
+                                        "（決めきれない所は、書く前に依頼者に聞く）。依頼者が「決めてもらう」と言ったデッキだけ、"
+                                        "頭に `<!-- asks: decide（依頼者「…」） -->` と原文を残す"))
+                    break
+            for ln, t in unquoted:
+                m = BACKREF_RE.search(t)
+                if m:
+                    issues.append(Issue("warning", ln, s, "audience-unseen",
+                                        f"`{m.group(0)}`。聞き手はそれを見たか。見ていなければ、指している中身を書く"))
+                    break
+            coined = list(dict.fromkeys(m.group(0) for _, t in unquoted for m in COINED_RE.finditer(t)
+                                        if m.group(0).replace(" ", "") not in allowed_terms))
+            if coined:
+                issues.append(Issue("warning", s.line, s, "coined-term",
+                                    f"作り手が付けた呼び名に見える語（{'、'.join(coined[:4])}）。中身で言う（何の、どういう集まりか）。"
+                                    "聞き手がふだん使う語なら、頭に `<!-- terms: 語＝そう言える根拠 -->` と書く"))
+            if status != "ghost" and not s.denominator:
+                shown_text = " ".join(t for _, t in unquoted)
+                m = RATIO_RE.search(shown_text)
+                if m and not DENOM_RE.search(shown_text) and not INLINE_CODE_RE.search(" ".join(t for _, t in s.body)):
+                    issues.append(Issue("warning", s.line, s, "ratio-without-count",
+                                        f"割合・倍率（{m.group(0).strip()}）に、何件中かが無い。「N件中 a件」を添えるか、"
+                                        "見出しに `{denominator=\"…\"}` で標本を書く"))
         hedges = []
         for ln, t in unquoted:
             for p in ng.get("hedge", []):
@@ -1030,7 +1108,7 @@ def title_list(deck: Deck) -> str:
     if "decided-by" in deck.meta:
         out.append(f"決めた人: {deck.meta['decided-by'][1]}")
     if deck.meta.get("kind", (0, ""))[1]:
-        out.append(f"型: {deck.meta['kind'][1]}（1枚＝決めたこと1つ＋確認点1つ）")
+        out.append(f"種類: {deck.meta['kind'][1]}（1枚＝決めたこと1つ＋確認点1つ）")
     in_appendix = False
     for s in deck.slides:
         if s.appendix and not in_appendix:
@@ -1046,7 +1124,7 @@ def title_list(deck: Deck) -> str:
         if chk:
             line += f"\n      確認点: {chk}"
         if s.types:
-            line += f"\n      型: {', '.join(s.types)}"
+            line += f"\n      種類: {', '.join(s.types)}"
         if s.denominator:
             line += f"\n      標本: {s.denominator}"
         if s.claims:
@@ -1262,6 +1340,33 @@ def check_unused_names(deck: Deck) -> list[Issue]:
                   "（一次データを読む計算が残ると、データが動いたときに描画が止まる）")]
 
 
+def check_text(path: Path, ng: dict[str, list[re.Pattern]]) -> list[Issue]:
+    """qmd 以外の文（シートの見出し・説明の文・返事の下書き）に、語の検査だけを当てる（--text）。
+
+    見るのは、使わないと決めた語（banned）・未確定の記述（placeholder）・読み手に決めさせる言い方・聞き手が見たか
+    分からない資料への参照・作り手が付けた呼び名・上からの言い方・バズワード。枚の構造や字数は見ない。
+    """
+    issues: list[Issue] = []
+    for ln, raw in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        t = QUOTE_RE.sub("", strip_md(COMMENT_RE.sub("", raw)))
+        for cls, sev, rule, what in (("banned", "block", "banned-word", "使わないと決めた語"),
+                                     ("placeholder", "block", "placeholder", "未確定の記述"),
+                                     ("tone", "warning", "tone", "上からの言い方"),
+                                     ("buzzword", "warning", "buzzword", "中身のない語")):
+            for p in ng.get(cls, []):
+                m = p.search(t)
+                if m:
+                    issues.append(Issue(sev, ln, None, rule, f"{what} `{m.group(0)}`"))
+        for rx, rule, what in ((ASK_DECIDE_RE, "asks-decision", "読み手に決めさせる言い方"),
+                               (BACKREF_RE, "audience-unseen", "聞き手が見たか分からない資料への参照"),
+                               (COINED_RE, "coined-term", "作り手が付けた呼び名に見える語")):
+            m = rx.search(t)
+            if m:
+                issues.append(Issue("warning", ln, None, rule, f"{what} `{m.group(0)}`"))
+    issues.sort(key=lambda x: (x.severity != "block", x.line))
+    return issues
+
+
 # ---- hook -----------------------------------------------------------------
 def hook_counter(session: str, reset: bool = False) -> int:
     f = Path(tempfile.gettempdir()) / f"lint_slides_{re.sub(r'[^A-Za-z0-9_-]', '', session) or 'default'}.count"
@@ -1323,12 +1428,28 @@ def main() -> int:
     ap.add_argument("files", nargs="*", type=Path)
     ap.add_argument("--hook", action="store_true", help="Claude Code Stop hook として動く")
     ap.add_argument("--titles", action="store_true", help="タイトル連読リストだけを出す")
+    ap.add_argument("--text", action="store_true",
+                    help="qmd 以外の文（シートの見出し・説明の文・返事の下書き）に、語の検査だけを当てる")
     ap.add_argument("--standalone", action="store_true",
                     help="本編の各枚の見える文を _check/standalone/slide-NN.md に1枚1ファイルで書き出す（slide-reader に1枚ずつ読ませる）")
     args = ap.parse_args()
 
     if args.hook:
         return run_hook()
+
+    if args.text:
+        if not args.files:
+            print("--text には見るファイルを渡す", file=sys.stderr)
+            return 1
+        ng, worst = load_ng_words(), 0
+        for f in args.files:
+            found = check_text(f, ng)
+            for i in found:
+                print(i.fmt(f))
+            nb = sum(i.severity == "block" for i in found)
+            print(f"-- {f}: block {nb} / warning {len(found) - nb}（語の検査だけ。文の意味・構成は見ない）")
+            worst = 2 if nb else worst
+        return worst
 
     files = args.files or all_decks(repo_root(Path.cwd()))
     if not files:

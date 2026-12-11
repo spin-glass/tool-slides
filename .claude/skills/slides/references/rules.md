@@ -14,6 +14,8 @@
 | タイトル（`title-style: sentence`、確認型） | 完全文・so-what・数字 | 全角40字超、体言止め、ラベル型 |
 | 表示コード / 枚 | — | 11行以上 |
 | placeholder | 0 | TODO・TBD・XXX・lorem・[insert]・[要確認] 等が1つでも残る |
+| 使わないと決めた語（banned-word） | 0 | 利用者ごとの辞書（`~/.config/tool-slides/ng_words.md` の `ng:banned`）の語が1つでも残る |
+| 読み手に決めさせる言い方（asks-decision） | 決めたことを伝える | 本編の見出し・本文・確認点に「決めてください」「ご判断」「どちらにするか」など。頭に `<!-- asks: decide（依頼者「…」） -->` があるデッキは見ない |
 | 生成前ゲート | — | 先頭の `audience`/`action`/`minutes`/`budget`/`status` コメントが欠ける |
 | ゴースト段階 | — | `status: ghost` のまま本文・コード・ノートがある |
 | 最初の `##` より前 | 計算セルは `include: false` 指定のみ | 本文や表示されるセル（空のスライドになる） |
@@ -40,7 +42,7 @@
 
 発表に使うデッキには書かない。緩めた分は文の量が増えるだけで、1枚＝主張1つ・アクションタイトル・budget は変わらない。
 
-warning（止めないが直す）: 型が無い（type-missing）・型の書き方が本文に無い（type-markup）・本文に `style=` を直接書く（inline-style）・テーマに定義の無いクラスを書く（class-undefined。例 `{.e4}` は見た目が変わらず素通りする）・`{python}` のセルに `#| fig-width`/`#| fig-height` を書く（cell-fig-size。Jupyter では効かない）、承認後に本編のタイトルが変わった・枚が増えた（approved-title-changed）、行動が「選ぶ・判断する」のデッキで最後の枚に図も表も無い（action-evidence）、標本を宣言したデッキで数字のある枚に宣言が無い（denominator-missing）、`motion: false` のデッキに段階送り（fragment・`data-ig-step`・並び替え・incremental）がある（motion-steps。最初から全部出る）、バズワード、ヘッジ・言い訳・メタ前置き（1枚2個以上、または本編で0.3個/枚超）、画像の代替テキストなし、図を描くセルに `#| fig-alt:` なし、画像を並べた図に選び方（すべて・等間隔・上位・無作為など）の記載なし、`{python}` のセルで定義したのにどこにも使わない名前（unused-name。枚を外したあとの計算の残り。`_` で始まる名前・組で受ける代入・import は数えない）。
+warning（止めないが直す）: 型が無い（type-missing）・型の書き方が本文に無い（type-markup）・本文に `style=` を直接書く（inline-style）・テーマに定義の無いクラスを書く（class-undefined。例 `{.e4}` は見た目が変わらず素通りする）・`{python}` のセルに `#| fig-width`/`#| fig-height` を書く（cell-fig-size。Jupyter では効かない）、承認後に本編のタイトルが変わった・枚が増えた（approved-title-changed）、行動が「選ぶ・判断する」のデッキで最後の枚に図も表も無い（action-evidence）、標本を宣言したデッキで数字のある枚に宣言が無い（denominator-missing）、`motion: false` のデッキに段階送り（fragment・`data-ig-step`・並び替え・incremental）がある（motion-steps。最初から全部出る）、バズワード、ヘッジ・言い訳・メタ前置き（1枚2個以上、または本編で0.3個/枚超）、画像の代替テキストなし、図を描くセルに `#| fig-alt:` なし、画像を並べた図に選び方（すべて・等間隔・上位・無作為など）の記載なし、聞き手の欄が欠けている（audience-detail）、聞き手が見たか分からない資料への参照（audience-unseen。「前回の」「先日の」「M/D の資料」）、作り手が付けた呼び名に見える語（coined-term。「P群」「表B」）、割合・倍率に何件中かが無い（ratio-without-count）、上からの言い方（tone）、`{python}` のセルで定義したのにどこにも使わない名前（unused-name。枚を外したあとの計算の残り。`_` で始まる名前・組で受ける代入・import は数えない）。
 語彙は `references/ng_words.md`、根拠は `references/evidence.md`。閾値は最初の2〜3デッキで較正する。
 
 このスキルの frontmatter の `hooks` は Claude Code だけが読む（プロジェクトの `.claude/skills/slides` → `~/.claude/skills/slides` の順に lint を探し、どちらも無ければ何もしない）。

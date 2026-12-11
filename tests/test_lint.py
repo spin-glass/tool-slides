@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / ".claude/skills/slides/scripts"))
 import lint_slides as lint  # noqa: E402
 
-NG = lint.load_ng_words()
+NG = lint.load_ng_words(lint.NG_WORDS_FILE)   # 利用者ごとの辞書は足さない（手元の設定で結果を変えない）
 
 
 def rules(name: str, severity: str) -> list[str]:
@@ -44,7 +44,7 @@ class Fixtures(unittest.TestCase):
 
     def test_images(self):
         self.assertEqual(sorted(rules("image_checks.qmd", "block")), ["hand-count", "image-missing"])
-        warnings = [r for r in rules("image_checks.qmd", "warning") if r != "type-missing"]   # 型は test_slide_types で見る
+        warnings = [r for r in rules("image_checks.qmd", "warning") if r not in ("type-missing", "audience-detail")]   # 型は test_slide_types で見る
         self.assertEqual(sorted(warnings), ["fig-alt", "image-absolute", "image-alt", "pick-rule"])
 
     def test_hand_counts_in_image_decks(self):
@@ -59,7 +59,7 @@ class Fixtures(unittest.TestCase):
         self.assertEqual(found, {("type-markup", 2), ("type-unknown", 3), ("type-multiple", 4),
                                  ("type-missing", 5), ("inline-style", 6)})
         self.assertEqual(sorted(rules("slide_types.qmd", "block")), ["type-multiple", "type-unknown"])
-        self.assertIn("型: pair", lint.title_list(deck))
+        self.assertIn("種類: pair", lint.title_list(deck))
 
     def test_undefined_classes_and_cell_fig_size(self):
         deck = lint.parse_deck(ROOT / "tests/fixtures/classes_and_fig_size.qmd")
@@ -417,3 +417,63 @@ class UnusedNames(unittest.TestCase):
         """組で受ける代入の使わない片方、読み込むだけで効く import、セルの設定の !expr は数えない。"""
         self.assertEqual(self.issues("import japanize_matplotlib\nfig, ax = (1, 2)\nprint(ax)"), [])
         self.assertEqual(self.issues("W = 6\n#| fig-width: !expr W"), [])
+
+
+class FeedbackRules(unittest.TestCase):
+    """利用者の指摘のまとめ（受信箱 #16）から足した検査。決まりが文書にあるだけでは繰り返されたもの。"""
+
+    HEAD = ("---\ntitle: t\n---\n\n<!-- audience: 経理部 -->\n<!-- audience-knows: 先月の報告書 -->\n"
+            "<!-- audience-cares: 締めが遅れないか -->\n<!-- audience-does: 確かめる -->\n<!-- action: 確かめる -->\n"
+            "<!-- minutes: 3 -->\n<!-- budget: 2 -->\n<!-- status: approved -->\n{extra}\n")
+
+    def found(self, body: str, extra: str = "", ng=None, head: str | None = None):
+        d = Path(tempfile.mkdtemp())
+        text = (head if head is not None else self.HEAD.format(extra=extra)) + body
+        (d / "index.qmd").write_text(text, encoding="utf-8")
+        return [(i.severity, i.rule) for i in lint.check_deck(lint.parse_deck(d / "index.qmd"), NG if ng is None else ng)]
+
+    def slide(self, title: str, line: str) -> str:
+        return f"## {title} {{kicker=\"結論\"}}\n\n<!-- type: text -->\n\n- {line}\n"
+
+    def test_asking_the_reader_to_decide_is_blocked_unless_the_requester_said_so(self):
+        body = self.slide("公開の日", "どちらにするかを決めてください")
+        self.assertIn(("block", "asks-decision"), self.found(body))
+        self.assertNotIn(("block", "asks-decision"), self.found(body, extra="<!-- asks: decide（依頼者「部長に決めてもらう」） -->"))
+        self.assertNotIn(("block", "asks-decision"), self.found(self.slide("公開の日", "公開は6月の最後の週にする")))
+        self.assertNotIn(("block", "asks-decision"), self.found(self.slide("書き方", "「決めてください」とは書かない")))   # 語の引用
+
+    def test_references_the_audience_may_not_have_seen(self):
+        self.assertIn(("warning", "audience-unseen"), self.found(self.slide("直す所", "前回の形で一部を直す")))
+        self.assertIn(("warning", "audience-unseen"), self.found(self.slide("直す所", "4/10 の一覧から数えた")))
+        self.assertNotIn(("warning", "audience-unseen"), self.found(self.slide("直す所", "注文の一覧の日付を直す")))
+
+    def test_coined_names_need_a_terms_line(self):
+        body = self.slide("結果", "P群は表Bより誤りが少ない")
+        self.assertIn(("warning", "coined-term"), self.found(body))
+        self.assertNotIn(("warning", "coined-term"), self.found(body, extra="<!-- terms: P群＝経理部の月次の区分の名前、表B＝配った帳票の名前 -->"))
+        self.assertNotIn(("warning", "coined-term"), self.found(self.slide("結果", "API の応答と CSV の列を直す")))
+
+    def test_ratio_needs_a_count(self):
+        self.assertIn(("warning", "ratio-without-count"), self.found(self.slide("結果", "誤りが30%減った")))
+        self.assertNotIn(("warning", "ratio-without-count"), self.found(self.slide("結果", "誤りが200件中60件から42件へ、30%減った")))
+        self.assertNotIn(("warning", "ratio-without-count"), self.found(self.slide("結果", "誤りが減った")))
+
+    def test_audience_fields(self):
+        head = self.HEAD.format(extra="").replace("<!-- audience-cares: 締めが遅れないか -->\n", "")
+        self.assertIn(("warning", "audience-detail"), self.found(self.slide("結果", "誤りが減った"), head=head))
+        self.assertNotIn(("warning", "audience-detail"), self.found(self.slide("結果", "誤りが減った")))
+
+    def test_user_dictionary_blocks_banned_words_and_text_mode_reads_any_file(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "ng_words.md").write_text("```ng:banned\n使わない語\n```\n", encoding="utf-8")
+        old = lint.USER_NG_FILE
+        lint.USER_NG_FILE = d / "ng_words.md"
+        try:
+            ng = lint.load_ng_words()
+        finally:
+            lint.USER_NG_FILE = old
+        self.assertIn("buzzword", ng)      # スキルの辞書に足される
+        self.assertIn(("block", "banned-word"), self.found(self.slide("結果", "使わない語で書いた"), ng=ng))
+        (d / "sheet.md").write_text("# 見出し\n使わない語がある\nこちらで決めます。前回の案のとおり\n", encoding="utf-8")
+        rules = [(i.severity, i.rule, i.line) for i in lint.check_text(d / "sheet.md", ng)]
+        self.assertEqual(rules, [("block", "banned-word", 2), ("warning", "tone", 3), ("warning", "audience-unseen", 3)])
