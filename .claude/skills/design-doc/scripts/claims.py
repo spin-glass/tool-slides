@@ -14,14 +14,14 @@
   owner    決める担当（未決・提案のとき）。無ければ空
   target   掲載先: doc / deck / both / none
   note     補足（矛盾する別の記述、注意点）
-任意の列（無くてもよい。あれば出典と照らす）:
+任意の列（無くてもよい。あれば出典と照合する）:
   path     出典のファイルのパス（~ 可。相対パスは claims.csv のフォルダから）。本人の発言・会議なら空
   rev      出典を読んだときのコミット（短いハッシュ）
   quote    出典の該当文をそのまま写したもの。限定句（の面では・ただし・未決…）を落とさない
   terms    デックの語と原文の語の対応（「誤り=学習ラベルの誤り; 保留=確信度が低い」）。同じなら「同じ」。
            この列があれば、target が deck / both の行の空欄を warning にする（設計書に無い語の発明を表で止める）
 
-出典と照らす検査（path があるとき）:
+出典と照合する検査（path があるとき）:
   block   quote-not-found     空白・* ・` を除いて比べても、quote が今の path に無い
   block   source-changed      rev より後に path が変わっている（git log <rev>..HEAD -- <path>）
   block   quote-missing       path があるのに quote が無い（状態が 事実・方針・想定・参考値・決定 のとき）
@@ -30,7 +30,7 @@
                               想定・仮・目安・約・以上・未満・まで・だけ・のみ・暫定）
 
 status の意味:
-  事実   測定・記録で確かめたこと（測定日・データ版つき）
+  事実   測定・記録で確認したこと（測定日・データ版つき）
   参考値 原文に数値があるが、測定条件が残っていない・再測定前（「約1%（再集計する）」など）。実績と書かない
   方針   原文に「こうする」と書いてあること。実施済み・実績ではない
   想定   原文の見積り・仮の期間（「3か月」「1日20分」など）。確約と書かない
@@ -82,7 +82,7 @@ def _git(path: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 def source_checks(rows: list[dict[str, str]], base: Path | None) -> tuple[list[str], list[str]]:
-    """出典（path・rev・quote）と照らした (block, warning)。path の列が無い表は何もしない。"""
+    """出典（path・rev・quote）と照合した (block, warning)。path の列が無い表は何もしない。"""
     errors: list[str] = []
     warns: list[str] = []
     for n, r in enumerate(rows, 2):
@@ -94,14 +94,14 @@ def source_checks(rows: list[dict[str, str]], base: Path | None) -> tuple[list[s
         if not quote:
             if r.get("status") in QUOTE_REQUIRED:
                 errors.append(f"{where}: quote-missing: path があるのに quote が無い。出典の該当文をそのまま quote に写す"
-                              "（claim だけでは、限定句が落ちたか・出典が変わったかを確かめられない）")
+                              "（claim だけでは、限定句が落ちたか・出典が変わったかを確認できない）")
             continue
         if not src.is_file():
             errors.append(f"{where}: quote-not-found: 出典のファイルが無い: {src}")
             continue
         if _norm(quote) not in _norm(src.read_text(encoding="utf-8", errors="replace")):
             errors.append(f"{where}: quote-not-found: quote「{quote[:40]}」が今の {src.name} に無い。出典を読み直し、"
-                          "quote を今の文に写し直して claim を確かめる")
+                          "quote を今の文に写し直して claim を確認する")
         rev = r.get("rev", "")
         inside = _git(src, "rev-parse", "--is-inside-work-tree").returncode == 0
         if rev and inside:
@@ -111,7 +111,7 @@ def source_checks(rows: list[dict[str, str]], base: Path | None) -> tuple[list[s
             elif log.stdout.strip():
                 commits = log.stdout.strip().splitlines()
                 errors.append(f"{where}: source-changed: {src.name} は rev {rev} の後に{len(commits)}回変わった"
-                              f"（最初: {commits[-1]}）。出典を読み直して quote と claim を確かめ、rev を今のコミットにする")
+                              f"（最初: {commits[-1]}）。出典を読み直して quote と claim を確認し、rev を今のコミットにする")
         if inside and _git(src, "status", "--porcelain", "--", src.name).stdout.strip():
             warns.append(f"{where}: source-dirty: {src.name} に未コミットの変更がある。コミットしてから rev を書く")
         dropped = [w for w, pat in QUALIFIERS if pat.search(quote) and not pat.search(r.get("claim", ""))]
@@ -128,7 +128,7 @@ def load(path: Path) -> list[dict[str, str]]:
 
 
 def validate(rows: list[dict[str, str]], base: Path | None = None) -> list[str]:
-    """block の一覧。base（claims.csv のフォルダ）を渡すと、path・rev・quote の列で出典とも照らす。"""
+    """block の一覧。base（claims.csv のフォルダ）を渡すと、path・rev・quote の列で出典とも照合する。"""
     errors: list[str] = []
     if not rows:
         return ["行がない（先頭行は列名: " + ",".join(COLUMNS) + "）"]
@@ -160,7 +160,7 @@ def validate(rows: list[dict[str, str]], base: Path | None = None) -> list[str]:
 
 
 def warnings(rows: list[dict[str, str]], base: Path | None = None) -> list[str]:
-    """止めないが直すもの。base を渡すと、出典の未コミットの変更と、claim で落ちた限定の語も知らせる。"""
+    """止めないが直すもの。base を渡すと、出典の未コミットの変更と、claim で落ちた限定の語も通知する。"""
     out = source_checks(rows, base)[1] if base is not None and rows and "path" in rows[0] else []
     has_terms = bool(rows) and "terms" in rows[0]
     for n, r in enumerate(rows, 2):
@@ -168,11 +168,11 @@ def warnings(rows: list[dict[str, str]], base: Path | None = None) -> list[str]:
             t = r.get("terms", "")
             if not t:
                 out.append(f"{n}行目 {r.get('id')}: terms が空。デックで使う語と原文の語の対応を「デックの語=原文の語」で書く（同じなら「同じ」）。"
-                           "原文に無い語をデックで作らない")
+                           "原文に無い略語・呼び名をデックで作らない（職場で使わない言い方を普通の言い方に直すのはよい）")
             elif not TERMS_RE.match(t):
                 out.append(f"{n}行目 {r.get('id')}: terms は「デックの語=原文の語」を ; で区切る（同じなら「同じ」）: {t!r}")
         if r.get("status") in ("未決", "提案") and not r.get("owner"):
-            out.append(f"{n}行目 {r.get('id')}: {r.get('status')} に決める担当（owner）が無い。原文に無ければ「原文に無い」と書く（仮の担当は note に「仮: 総務課長」と書き、報告で確かめる）")
+            out.append(f"{n}行目 {r.get('id')}: {r.get('status')} に決める担当（owner）が無い。原文に無ければ「原文に無い」と書く（仮の担当は note に「仮: 総務課長」と書き、報告で確認する）")
     return out
 
 

@@ -72,7 +72,7 @@ REQUIRED_META = ("audience", "action", "minutes", "budget", "status")
 TITLE_STYLES = ("short", "sentence")
 KICKER_RE = re.compile(r"\bkicker\s*=\s*\"([^\"]*)\"")
 STATUSES = ("ghost", "approved")
-KINDS = ("", "confirm")        # confirm = 確認型（決めたことを伝えて齟齬を確かめる。design-doc スキル）
+KINDS = ("", "confirm")        # confirm = 確認型（決めたことを伝えて齟齬を確認する。design-doc スキル）
 # 動きの有無（YAML の motion）。true＝枚を開くと図解の部品が動き、クリックで1段ずつ出す（既定）／false＝最終状態で出し、
 # 段階送りもしない（filters/motion.lua → theme/motion-gsap.html）
 MOTIONS = ("true", "false")
@@ -100,7 +100,7 @@ PLOT_RE = re.compile(r"\b(plt|imgfig|figs|archfig|sns|px|go|alt|motion|parts)\.\
 IMGFIG_RE = re.compile(r"\bimgfig\.\w+_figure\(")
 ARCHFIG_RE = re.compile(r"\barchfig\.draw\(")
 PICK_RE = re.compile(r"すべて|全数|全部|全\d+枚|等間隔|上位|下位|大きい順|小さい順|無作為|抜粋|代表")
-# 画像の中身についての言い切り。縮小した画像では見落としやすい（小さく写るもの、よく似た種）ので、元の大きさで確かめさせる
+# 画像の中身についての言い切り。縮小した画像では見落としやすい（小さく写るもの、よく似た種）ので、元の大きさで確認させる
 ABSOLUTE_RE = re.compile(r"ばかり|[1一]枚も|写っていない|写らない|だけが写|しか写|例外なく|全員|全頭|どれでもない|"
                          r"だけの写真|ラベルの誤り|ラベルが誤")
 # 手で書いた枚数（写真の図を使うデッキで）。数え直した後に古い値が残るので、コードで数えた値を埋める
@@ -220,6 +220,9 @@ def is_hiragana(ch: str) -> bool:
 
 
 # ---- NG 辞書 --------------------------------------------------------------
+WORDING_HINT = "普通の言い方にする（照合する・確認する・通知する・保存先など。ng_words.md の (e)）"
+
+
 def load_ng_words(path: Path | None = None) -> dict[str, list[re.Pattern]]:
     """ng_words.md の ```ng:<class> フェンス内を1行1正規表現として読む。
 
@@ -501,7 +504,7 @@ def claims_required(deck: Deck) -> bool:
 
 def load_claims_for(deck_dir: Path):
     """デッキのフォルダの claims.csv（主張の表。design-doc スキルの claims.py が正本）。
-    (主張の辞書, block, warning)。表が無ければ (None, [], [])。表に path・rev・quote の列があれば出典とも照らす。"""
+    (主張の辞書, block, warning)。表が無ければ (None, [], [])。表に path・rev・quote の列があれば出典とも照合する。"""
     f = deck_dir / "claims.csv"
     if not f.exists():
         return None, [], []
@@ -608,7 +611,7 @@ def _reapprovals(deck: Deck) -> set[str]:
 
 
 def check_approved_changes(deck: Deck, baseline: Deck | None) -> list[Issue]:
-    """承認済みの版（git の HEAD）と比べて、budget とタイトルの変更を知らせる。承認し直した記録が新しく足されていれば見ない。"""
+    """承認済みの版（git の HEAD）と比べて、budget とタイトルの変更を通知する。承認し直した記録が新しく足されていれば見ない。"""
     status = deck.meta.get("status", (0, ""))[1]
     if baseline is None or status != "approved" or (_reapprovals(deck) - _reapprovals(baseline)):
         return []
@@ -691,8 +694,8 @@ def scope_line(deck: Deck) -> str:
     to_check = sum(sentence_count(s.body) for s in with_claims)
     unchecked = sum(sentence_count(s.body) for s in main if not s.claims)
     return (f"-- 見た範囲: 本編 {len(main)}枚（本文のある枚）／ claims のある枚 {len(with_claims)}枚（文 {to_check}文。"
-            f"claim・quote と1文ずつ照らし、報告に「照らした文N／照らせなかった文K」を書く）／"
-            f" claims の無い枚の文 {unchecked}文（出典の文と照らしていない。lint は数字と決まった文字列しか見ない）")
+            f"claim・quote と1文ずつ照合し、報告に「照合した文N／照合できなかった文K」を書く）／"
+            f" claims の無い枚の文 {unchecked}文（出典の文と照合していない。lint は数字と決まった文字列しか見ない）")
 
 
 TERM_RE = re.compile(r"「([^」]{2,20})」|([ァ-ヶー]{4,})|([一-龥々]{4,})")
@@ -738,7 +741,7 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
     for key, (ln, v) in deck.meta.items():
         if not v or any(p.search(v) for p in ng.get("placeholder", [])):
             issues.append(Issue("block", ln, None, "gate-missing",
-                                f"`{key}` が未確定: {v!r}。本人に確かめてから書く"))
+                                f"`{key}` が未確定: {v!r}。本人に確認してから書く"))
     if "minutes" in deck.meta and not deck.meta["minutes"][1].isdigit():
         issues.append(Issue("block", deck.meta["minutes"][0], None, "gate-minutes",
                             f"minutes が整数でない: {deck.meta['minutes'][1]!r}"))
@@ -803,7 +806,7 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
         if missing:
             issues.append(Issue("warning", deck.meta["audience"][0], None, "audience-detail",
                                 f"聞き手の欄が無い（{'、'.join(missing)}）。`<!-- audience-knows: 見た資料・ふだん使う語 -->`、"
-                                "`<!-- audience-cares: 関心 -->`、`<!-- audience-does: この資料で何をするか（知っておく・確かめる・作業する） -->` "
+                                "`<!-- audience-cares: 関心 -->`、`<!-- audience-does: この資料で何をするか（知っておく・確認する・作業する） -->` "
                                 "を頭に書き、slide-reader にも渡す"))
     claims, claim_errors, claim_warns = load_claims_for(deck.path.parent)
     # claims.csv があるデッキは `claims: required` と同じに扱う。表があるのに宣言が無いと claims の無い枚が通り、
@@ -852,7 +855,7 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
                                     "数字のある枚に標本の宣言が無い。見出しの末尾に `{denominator=\"人手で分類し直した写真\"}` のように、"
                                     "この枚の数字が何の集まりから数えたものかを書く（デッキに標本が2つ以上あるとき、取り違えを防ぐ）"))
 
-    # 文字だけの枚が本編の半数を超えたら知らせる（型 text・table が続くと、公式 Slides 型の見本より分かりにくい。
+    # 文字だけの枚が本編の半数を超えたら通知する（型 text・table が続くと、公式 Slides 型の見本より分かりにくい。
     # 3点の並列・段階・流れ・数は cards／flow／chart／number で図にする。references/slide_types.md「型の選び方」）
     typed = [t for t in main if t.level == 2 and status != "ghost" and has_content(t) and t.types]
     plain_slides = [t for t in typed if t.types[0] in ("text", "table") and not (t.figures or t.images)]
@@ -880,7 +883,7 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
             for p in ng.get("placeholder", []):
                 if p.search(t):
                     issues.append(Issue("block", ln, s, "placeholder",
-                                        f"未確定の記述 `{p.search(t).group(0)}`。値を確かめて埋めるか、不足情報を本人に尋ねる"))
+                                        f"未確定の記述 `{p.search(t).group(0)}`。値を確認して埋めるか、不足情報を本人に尋ねる"))
                     break
 
         # ゴーストデッキ段階では本文を書かない
@@ -895,7 +898,7 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
         if confirm and not s.appendix and status != "ghost":
             if s.check_divs == 0:
                 issues.append(Issue("block", s.line, s, "check-missing",
-                                    "確認型は各枚に確認点を1つ置く: `::: {.check}` 聴衆に確かめてほしい点を1行 `:::`"))
+                                    "確認型は各枚に確認点を1つ置く: `::: {.check}` 聴衆に確認してほしい点を1行 `:::`"))
             elif s.check_divs > 1:
                 issues.append(Issue("block", s.checks[0][0] if s.checks else s.line, s, "check-multiple",
                                     f"確認点が{s.check_divs}個。1枚に1つにする（決めたことが2つなら枚を分ける）"))
@@ -903,7 +906,7 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
                 n = sum(zen_len(strip_md(t)) for _, t in s.checks)
                 if n > LIMITS["check_chars_block"]:
                     issues.append(Issue("block", s.checks[0][0], s, "check-length",
-                                        f"確認点 全角{n:g}字 > {LIMITS['check_chars_block']}字。確かめてほしい点だけを1行で"))
+                                        f"確認点 全角{n:g}字 > {LIMITS['check_chars_block']}字。確認してほしい点だけを1行で"))
 
         # スライドの型（references/slide_types.md）。骨子で選んだ型の書き方で本文を書く
         unknown_types = [t for t in s.types if t not in SLIDE_TYPES]
@@ -956,7 +959,7 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
         if required and not s.appendix and not s.claims and status != "ghost" and has_content(s):
             issues.append(Issue("block", s.line, s, "claims-missing",
                                 "`claims: required` のデッキ（claims.csv があるデッキを含む）では、本編の各枚に `<!-- claims: C1,C2 -->` を書く。数字が無く決まった文字列も"
-                                "含まない文（限定句を落とした言い換え・原文に無い否定）は lint では捕まらないので、出典の文と表で照らす"))
+                                "含まない文（限定句を落とした言い換え・原文に無い否定）は lint では捕まらないので、出典の文と表で照合する"))
         # 「」内は語の引用（例示）なので NG 語検査から外す
         unquoted = [(ln, QUOTE_RE.sub("", t)) for ln, t in visible + [(s.line, strip_md(s.title))]]
         for ln, t in unquoted:
@@ -971,6 +974,11 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
                 if m:
                     issues.append(Issue("warning", ln, s, "tone",
                                         f"上からの言い方に読める `{m.group(0)}`。何をするか・相手に何が変わるかを言う"))
+        for ln, t in unquoted:
+            for p in ng.get("wording", []):
+                m = p.search(t)
+                if m:
+                    issues.append(Issue("warning", ln, s, "wording", f"`{m.group(0)}` は職場で使わない言い方。{WORDING_HINT}"))
         for ln, t in unquoted:
             for p in ng.get("banned", []):
                 m = p.search(t)
@@ -1039,7 +1047,7 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
                 words = "、".join(dict.fromkeys(w for _, w in hits))
                 issues.append(Issue("warning", hits[0][0], s, "image-absolute",
                                     f"画像について言い切っている（{words}）。`imgfig.py sheet` で該当する画像を元の写真で"
-                                    "全枚見て（端・奥・物の陰まで）、1枚も外れないことを確かめる"))
+                                    "全枚見て（端・奥・物の陰まで）、1枚も外れないことを確認する"))
 
         if uses_imgfig:                # 手で書いた枚数（タイトルは見ない。appendix も対象）
             hand = [(ln, m.group(0)) for ln, t in s.body
@@ -1217,9 +1225,9 @@ def session_decks(transcript: Path, decks: list[Path]) -> list[Path] | None:
     """decks のうち、このセッションが書き換えたもの。会話の記録が読めなければ None（全部を見る）。
 
     同じ作業ツリーを複数のセッションが使うと、他のセッションが書きかけのデッキで、触っていないセッションが
-    止められる。持ち主だけを止めるため、記録の tool_use から (1) Edit・Write の file_path がデッキのフォルダの下に
+    止められる。書き換えたセッションだけを止めるため、記録の tool_use から (1) Edit・Write の file_path がデッキのフォルダの下に
     ある、(2) Bash のコマンドがデッキのフォルダ名を含むかデッキのフォルダの中で動き、かつ書き換えの印
-    （WRITE_HINT）がある、のどちらかを持ち主とみなす。記録に tool_use が1つも読めないとき（記録の形が変わった
+    （WRITE_HINT）がある、のどちらかがあれば、そのセッションが書き換えたとみなす。記録に tool_use が1つも読めないとき（記録の形が変わった
     など）も None を返す。取りこぼして止めないより、止めすぎる方を選ぶ。
     """
     try:
@@ -1289,7 +1297,7 @@ def first_run(session: str, transcript: str) -> bool:
 
 
 def check_unused_names(deck: Deck) -> list[Issue]:
-    """{python} のセルで定義したのに、どのセルにも本文の `{python} 名前` にも使われない名前を知らせる。
+    """{python} のセルで定義したのに、どのセルにも本文の `{python} 名前` にも使われない名前を通知する。
 
     枚を外したあとに計算だけが残ると、一次データが動いたときにその計算で描画が止まる。
     数えないもの: `_` で始まる名前、組で受ける代入（`fig, ax = plt.subplots()` の使わない片方）、import
@@ -1354,7 +1362,8 @@ def check_text(path: Path, ng: dict[str, list[re.Pattern]]) -> list[Issue]:
         for cls, sev, rule, what in (("banned", "block", "banned-word", "使わないと決めた語"),
                                      ("placeholder", "block", "placeholder", "未確定の記述"),
                                      ("tone", "warning", "tone", "上からの言い方"),
-                                     ("buzzword", "warning", "buzzword", "中身のない語")):
+                                     ("buzzword", "warning", "buzzword", "中身のない語"),
+                                     ("wording", "warning", "wording", "職場で使わない言い方")):
             for p in ng.get(cls, []):
                 m = p.search(t)
                 if m:
@@ -1411,7 +1420,7 @@ def run_hook() -> int:
         return 0
     n = hook_counter(session)
     if n > LIMITS["hook_max_blocks"]:
-        # 無限ループ防止: 上限を超えたら止めずに本人へ知らせる
+        # 無限ループ防止: 上限を超えたら止めずに本人へ通知する
         print(json.dumps({"systemMessage": f"lint_slides: {len(blocks)}件の違反が{LIMITS['hook_max_blocks']}回の修正後も残っています。"
                                            f"手動確認が必要です。先頭: {blocks[0]}"}, ensure_ascii=False))
         hook_counter(session, reset=True)

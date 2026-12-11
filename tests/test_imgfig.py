@@ -1,4 +1,4 @@
-"""imgfig.py の閾値・切り口・選び方・並べ方の計算を確かめる。
+"""imgfig.py の閾値・切り口・選び方・並べ方の計算を確認する。
 
     .venv/bin/python -m unittest discover -s tests -v
 matplotlib の無い環境では読み飛ばす。
@@ -152,7 +152,7 @@ class Layout(unittest.TestCase):
             imgfig.measured("人手で分類し直した120枚では、誤りは9枚だった", {120: 120, 9: 8})
         with self.assertRaises(AssertionError):
             imgfig.measured("人手で分類し直した120枚では、誤りは9枚だった", {120: 120})
-        with self.assertRaises(TypeError):                                   # 「確かめた」とだけ書く宣言は受けない
+        with self.assertRaises(TypeError):                                   # 「確認した」とだけ書く宣言は受けない
             imgfig.measured("人手で分類し直した120枚では、誤りは9枚だった", {120: "assert", 9: 9})
         d = Path(tempfile.mkdtemp())
         report = d / "report.jsonl"
@@ -165,7 +165,7 @@ class Layout(unittest.TestCase):
             '<section class="slide level2"><h2>人手で分類し直した120枚では、誤りは9枚だった</h2></section>'
             '<section class="slide level2"><h2>別の集計では30枚だった</h2></section>', encoding="utf-8")
         found = imgfig.check_claims(d / "index.html", report)
-        self.assertEqual(len(found), 1, found)                     # measured で確かめた1枚目は知らせない
+        self.assertEqual(len(found), 1, found)                     # measured で確認した1枚目は通知しない
         self.assertTrue(found[0].startswith("スライド2"))
         self.assertIn("imgfig.measured", found[0])
 
@@ -262,7 +262,7 @@ class Layout(unittest.TestCase):
         self.assertIn(h, range(40 + 2 * (266 + 34), 40 + 2 * (268 + 34) + 1))   # 区画2段（横長の区画は高さ約267px）。全体（427px）より高い
 
     def test_check_look_asks_closeup_for_absent_classes(self):
-        items = self.photos([(256, 171)] * 4)          # p0: 何も写らない、p1: ラベルの白鳥が写らない、p2: 確かめ済み、p3: 写る
+        items = self.photos([(256, 171)] * 4)          # p0: 何も写らない、p1: ラベルの白鳥が写らない、p2: 確認済み、p3: 写る
         d = Path(tempfile.mkdtemp())
         (d / "look.csv").write_text("id,label_class,classes,note,closeup\np0,白鳥,,サギ,\np1,白鳥,カモ,,\n"
                                     "p2,カモ,,サギ,yes\np3,白鳥,白鳥,,\n", encoding="utf-8")
@@ -277,7 +277,7 @@ class Layout(unittest.TestCase):
             del os.environ["IMGFIG_REPORT"]
             imgfig.plt.close("all")
         found = imgfig.check_look(report, d / "look.csv")
-        self.assertEqual(len(found), 1, found)                  # 1つの図に、拡大で確かめていない2枚（p0, p1）
+        self.assertEqual(len(found), 1, found)                  # 1つの図に、拡大で確認していない2枚（p0, p1）
         self.assertIn("2 枚（p0, p1）", found[0])
 
     def test_unsure_is_neither_present_nor_absent(self):
@@ -352,10 +352,10 @@ class Layout(unittest.TestCase):
         try:
             imgfig.claim("ラベルが犬の誤り12枚のうち7枚は、猫かオウムの写真だ", {12: looked, 7: looked[:7]})
             imgfig.claim("ラベルが犬の誤り12枚のうち7枚は、猫かオウムの写真だ。", {12: looked, 7: looked[:7]},
-                         outside=looked[7:9])                      # 白い猫を形容で外したと明示すれば知らせない
+                         outside=looked[7:9])                      # 白い猫を形容で外したと明示すれば通知しない
             imgfig.claim("誤り12枚は犬の写真だ", {12: looked})       # ラベルの数を中身として書いた
             imgfig.claim("猫が写っていない3枚", {3: looked[9:]})      # 決めきれない1枚が入る
-            imgfig.claim("ラベルが犬の12枚", {12: looked})           # ラベルで範囲を言う部分は照らさない
+            imgfig.claim("ラベルが犬の12枚", {12: looked})           # ラベルで範囲を言う部分は照合しない
             imgfig.claim("猫かどうか決めきれない1枚", {1: looked[9:10]})
         finally:
             del os.environ["IMGFIG_REPORT"]
@@ -456,7 +456,7 @@ class Layout(unittest.TestCase):
             del os.environ["IMGFIG_REPORT"]
             imgfig.plt.close("all")
         found = imgfig.check_look(report, d / "look.csv")
-        self.assertEqual(len(found), 1, found)          # p0（猫が写らない）は知らせず、p1 だけ
+        self.assertEqual(len(found), 1, found)          # p0（猫が写らない）は通知せず、p1 だけ
         self.assertIn("猫が写らない群だと述べているが、確認の表（classes 列）では p1 に猫が写る（犬・猫）", found[0])
 
     def test_counts_checked_comment_skips_title_counts(self):
@@ -502,7 +502,7 @@ if __name__ == "__main__":
 
 
 class ClaimWhere(unittest.TestCase):
-    """主張の根拠が写真に写らないとき（今のモデルの判定など）、表の列で渡した写真すべてを照らす。"""
+    """主張の根拠が写真に写らないとき（今のモデルの判定など）、表の列で渡した写真すべてを照合する。"""
 
     def test_where_checks_every_item(self):
         a = imgfig.Item("a", Path("a.jpg"), attrs={"現行の判定": "犬"})

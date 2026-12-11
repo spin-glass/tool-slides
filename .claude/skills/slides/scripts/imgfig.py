@@ -12,7 +12,7 @@
 
 図の関数は図を返さない（Quarto のセルの最後の式が図だと同じ図が2つ出るため）。図が要るときだけ return_fig=True。
 画像ごとの説明（caption）は、枠の幅を超える行を「＋・、」の後ろか「（」の前で折り返す（caption_lines）。
-タイトルの枚数は、写真の枚数なら claim、写真の集合に当たらない測った数なら measured で確かめる。
+タイトルの枚数は、写真の枚数なら claim、写真の集合に当たらない測った数なら measured で確認する。
 
 図は1枚の画像になるので revealjs / pptx / PDF のどれでも同じ見た目で出る。
 寸法は「1単位 = サムネイル1枚の幅」で組み、文字は単位に比例させる。列数を省くと、スライドの図の領域
@@ -156,7 +156,7 @@ def load_look(items, look_csv, id_col: str = "id") -> list[Item]:
     with open(look_csv, newline="", encoding="utf-8") as f:
         look = {r[id_col]: r for r in csv.DictReader(f)}
     missing = [it.id for it in items if it.id not in look]
-    if missing:      # Quarto は warning: false で警告を隠すので、render_check も図の写真ごとに知らせる
+    if missing:      # Quarto は warning: false で警告を隠すので、render_check も図の写真ごとに通知する
         warnings.warn(f"確認の表 {look_csv} に無い写真 {len(missing)} 枚（{', '.join(missing[:6])}）。説明（seen）が空になる。"
                       "元の写真で見て1枚1行を足す", stacklevel=2)
     return [dataclasses.replace(it, attrs={**it.attrs, **{k: v for k, v in look[it.id].items() if k != id_col}})
@@ -179,7 +179,7 @@ def seen(it: Item, sep: str = "＋", note: bool = True) -> str:
 
 
 def present(it: Item, cls: str) -> bool:
-    """確認の表で、cls が写っていると確かめた写真か。"""
+    """確認の表で、cls が写っていると確認した写真か。"""
     return cls in _split(it.get("classes"))
 
 
@@ -193,7 +193,7 @@ CHECKED = {"yes", "y", "1", "true", "済", "はい"}
 
 
 def needs_closeup(row: dict) -> bool:
-    """拡大で確かめ直す写真か: 分類の対象が1つも写っていないとした（classes が空）か、データのラベルのクラス
+    """拡大で確認し直す写真か: 分類の対象が1つも写っていないとした（classes が空）か、データのラベルのクラス
     （label_class の列があれば）が写っていないとした写真。どちらも「写っていない」と言うことになり、大きな別の物の後ろ・
     体や翼の陰・遠くに写る対象を落としやすい。"""
     classes = [c.strip() for c in (row.get("classes") or "").split(";") if c.strip()]
@@ -241,7 +241,7 @@ def label_table(data_dir, look_rows: list[dict]) -> dict[str, tuple[str, str]]:
 
 
 COUNT_RE = re.compile(r"(?<![\d.,])(\d+)\s*枚(?!目|ずつ)")
-CLAIM_SCOPE_RE = re.compile(r"ラベル|予測|正解|答え|判定|間違え|取り違え|誤った|→|->|⇒")   # ラベル・予測で範囲を言う部分は照らさない
+CLAIM_SCOPE_RE = re.compile(r"ラベル|予測|正解|答え|判定|間違え|取り違え|誤った|→|->|⇒")   # ラベル・予測で範囲を言う部分は照合しない
 CLAIM_UNSURE_RE = re.compile(r"決めきれ|決められ|かどうか|不明|[?？]|かもしれ")
 CLAIM_NEG_RE = re.compile(r"写っていない|写らない|写ってない|[がは]いない|[がは]無い|[がは]ない|以外|どれでもない")
 CLAIM_ALL_RE = re.compile(r"両方|ともに|一緒に")
@@ -264,8 +264,8 @@ def _ids(items) -> list[str]:
 
 
 def _claim_warnings(text: str, counts: dict, outside) -> list[str]:
-    """claim の文の名前（確認の表のクラス）と、渡した写真を照らす。名前が写っていない写真と、「N枚のうちM枚」の
-    M枚に入れなかった写真にも名前が写るときを返す。ラベル・予測で範囲を言う部分と、決めきれないと言う部分は照らさない。"""
+    """claim の文の名前（確認の表のクラス）と、渡した写真を照合する。名前が写っていない写真と、「N枚のうちM枚」の
+    M枚に入れなかった写真にも名前が写るときを返す。ラベル・予測で範囲を言う部分と、決めきれないと言う部分は照合しない。"""
     vocab = set()
     for items in counts.values():
         for it in items:
@@ -311,18 +311,18 @@ def _claim_warnings(text: str, counts: dict, outside) -> list[str]:
 
 
 def claim(text: str, counts: dict, outside=None, where: dict | None = None) -> str:
-    """タイトルなどで写真の枚数を言う文を、数ごとの写真で確かめる（描画のコードで呼ぶ。数が合わなければ止まる）。
+    """タイトルなどで写真の枚数を言う文を、数ごとの写真で確認する（描画のコードで呼ぶ。数が合わなければ止まる）。
 
         imgfig.claim("ラベルが犬の誤り12枚のうち7枚は、猫かオウムの写真だ",
                      {12: dog_wrong, 7: [it for it in dog_wrong if imgfig.present(it, "猫") or imgfig.present(it, "オウム")]})
 
     数ごとに、文が指す範囲の写真を確認の表から選び直して渡す（図や前の計算の一部を流用しない）。文の「N枚」はすべて
     counts に入れる。文の名前（確認の表のクラス）が写っていない写真や、「N枚のうちM枚」のM枚に入れなかった写真にも
-    名前が写るときは、render_check が知らせる。文の形容（「白い猫」の白いなど）で外した写真は outside に渡す。
-    render_check は、claim の無いタイトルの枚数も知らせる。返り値は text。
+    名前が写るときは、render_check が通知する。文の形容（「白い猫」の白いなど）で外した写真は outside に渡す。
+    render_check は、claim の無いタイトルの枚数も通知する。返り値は text。
 
-    where は、主張の根拠になる列の値。渡した写真すべてで確かめる（合わなければ止まる）。写真に何が写るか（classes）だけでは
-    「今のモデルが犬と判定した中に混じる例」のような主張は確かめられない（今の判定は写真に写らない）。確認の表かデータの表に
+    where は、主張の根拠になる列の値。渡した写真すべてで確認する（合わなければ止まる）。写真に何が写るか（classes）だけでは
+    「今のモデルが犬と判定した中に混じる例」のような主張は確認できない（今の判定は写真に写らない）。確認の表かデータの表に
     根拠の列を持たせて渡す:
 
         imgfig.claim("今のモデルが犬と判定した写真に混じる猫6枚", {6: mixed}, where={"現行の判定": "犬"})
@@ -358,13 +358,13 @@ def claim(text: str, counts: dict, outside=None, where: dict | None = None) -> s
 
 
 def measured(text: str, counts: dict) -> str:
-    """写真の集合に当たらない枚数（人手で数え直した件数・データから測った値）をタイトルで言う文を、計算した値で確かめる。
+    """写真の集合に当たらない枚数（人手で数え直した件数・データから測った値）をタイトルで言う文を、計算した値で確認する。
 
         imgfig.measured("人手で分類し直した120枚では、誤りは9枚だった", {120: len(relabeled), 9: n_wrong})
 
     文の「N枚」はすべて counts に入れ、値は計算した数（int）を渡す。合わなければ止まる（assert と同じ）。
-    render_check は、claim か measured で確かめていないタイトルの枚数を知らせる。写真を並べて見せる枚数は
-    measured ではなく claim で確かめる（写っている対象を確認の表と照らすため）。返り値は text。"""
+    render_check は、claim か measured で確認していないタイトルの枚数を通知する。写真を並べて見せる枚数は
+    measured ではなく claim で確認する（写っている対象を確認の表と照合するため）。返り値は text。"""
     nums = [int(n) for n in COUNT_RE.findall(text)]
     counts = {int(n): v for n, v in counts.items()}
     missing = sorted(set(nums) - set(counts))
@@ -408,7 +408,7 @@ def _plain_title(md: str) -> str:
 def checked_titles(qmd_path) -> dict[str, str]:
     """qmd で `<!-- counts: checked 理由 -->` を書いたスライドの、タイトル（空白を詰めたもの）→ 理由。
     数値一覧（設計書の数の表など）で検算済みの、写真の集合に当たらない数のタイトルを、claim・measured の検査から外す。
-    理由が空の宣言は数えない（何で確かめたかを残す）。"""
+    理由が空の宣言は数えない（何で確認したかを残す）。"""
     if not qmd_path or not Path(qmd_path).exists():
         return {}
     out, title = {}, None
@@ -424,8 +424,8 @@ def checked_titles(qmd_path) -> dict[str, str]:
 
 
 def check_claims(html_path, report, qmd_path=None) -> list[str]:
-    """claim の文と写真の食い違いと、タイトルで枚数を言うのに imgfig.claim・imgfig.measured で確かめていないスライドを知らせる。
-    qmd を渡すと、`<!-- counts: checked 理由 -->` を書いたスライドは「確かめていない」の対象から外す。"""
+    """claim の文と写真の食い違いと、タイトルで枚数を言うのに imgfig.claim・imgfig.measured で確認していないスライドを通知する。
+    qmd を渡すと、`<!-- counts: checked 理由 -->` を書いたスライドは「確認していない」の対象から外す。"""
     recs = [json.loads(line) for line in open(report, encoding="utf-8") if line.strip()] \
         if report and Path(report).exists() else []
     claims = [r for r in recs if "claim" in r]
@@ -434,15 +434,15 @@ def check_claims(html_path, report, qmd_path=None) -> list[str]:
     said |= set(checked_titles(qmd_path))
     for sn, title in enumerate(slide_titles(html_path), 1):
         if COUNT_RE.search(title) and "".join(title.split()) not in said:
-            out.append(f"スライド{sn}: タイトル「{title}」の枚数を確かめていない。写真の枚数なら `imgfig.claim(タイトル, {{数: 写真, …}})`、"
-                       "写真の集合に当たらない測った数（人手で数え直した件数など）なら `imgfig.measured(タイトル, {数: 計算した値})` で確かめる。"
-                       "数値一覧などで検算済みなら、その枚に `<!-- counts: checked 何で確かめたか -->` と書く")
+            out.append(f"スライド{sn}: タイトル「{title}」の枚数を確認していない。写真の枚数なら `imgfig.claim(タイトル, {{数: 写真, …}})`、"
+                       "写真の集合に当たらない測った数（人手で数え直した件数など）なら `imgfig.measured(タイトル, {数: 計算した値})` で確認する。"
+                       "数値一覧などで検算済みなら、その枚に `<!-- counts: checked 何で確認したか -->` と書く")
     return out
 
 
 def check_counts(html_path, look_csv, data_dir=None, id_col: str = "id") -> list[str]:
     """スライドの文字の「N枚は〇〇の写真」「〇〇が写る N枚」が、ラベルで数えた枚数と同じで、確認の表で数えた枚数と
-    違うとき知らせる（ラベルの数を、写真に写っているものの数として書いている）。「ラベルが〇〇」と書いていれば数えない。"""
+    違うとき通知する（ラベルの数を、写真に写っているものの数として書いている）。「ラベルが〇〇」と書いていれば数えない。"""
     import re as _re
 
     with open(look_csv, newline="", encoding="utf-8") as f:
@@ -476,18 +476,18 @@ def check_counts(html_path, look_csv, data_dir=None, id_col: str = "id") -> list
 
 
 def check_look(report, look_csv, id_col: str = "id") -> list[str]:
-    """図に書いた写真ごとの説明と群の見出しを、確認の表と照らす。食い違いの文を返す（無ければ空）。
+    """図に書いた写真ごとの説明と群の見出しを、確認の表と照合する。食い違いの文を返す（無ければ空）。
 
     - 説明に、その写真の classes のどれかが入っていない（主役だけを書いて、ほかに写る対象を落としている）
     - 説明に、その写真の note が入っていない（分類の対象以外の主役や目立つ物を落としている）
     - 見出しが1つのクラスだけを言う群に、そのクラス以外も写る写真や、そのクラスが写らない写真が入っている
-      （見出しに「ラベル」「予測」「正解」「答え」「判定」「→」があるときは、データの値の見出しとみなして照らさない）
+      （見出しに「ラベル」「予測」「正解」「答え」「判定」「→」があるときは、データの値の見出しとみなして照合しない）
     - 分類の対象が写っていない、またはラベルのクラスが写っていないとした写真（needs_closeup）を、拡大
-      （closeup の全体と4区画）で確かめていない（look.csv の closeup 列が yes でない）
+      （closeup の全体と4区画）で確認していない（look.csv の closeup 列が yes でない）
     - 「写っていない」「以外」などを言う見出しの群に、決めきれない（unsure のある）写真が入っている
     - note に「不明」「決めきれない」などとあるのに、unsure 列が空（決めきれない写真を「写っていない」と数えてしまう）
     - 図に載せた写真が確認の表に無い（群を足したときに表へ足し忘れると、説明が空になる）
-    見出しが「猫でない」「犬が写っていない」のように否定なら、そのクラスが写る写真を知らせる。
+    見出しが「猫でない」「犬が写っていない」のように否定なら、そのクラスが写る写真を通知する。
     """
     import re as _re
 
@@ -509,9 +509,9 @@ def check_look(report, look_csv, id_col: str = "id") -> list[str]:
     for n, rec in enumerate((r for r in figs if "claim" not in r), 1):
         todo = list(dict.fromkeys(c["id"] for c in rec.get("captions", []) if c["id"] in unchecked))
         if todo:
-            out.append(f"図{n}: 分類の対象またはラベルのクラスが写っていないとした写真のうち、拡大で確かめていない "
+            out.append(f"図{n}: 分類の対象またはラベルのクラスが写っていないとした写真のうち、拡大で確認していない "
                        f"{len(todo)} 枚（{', '.join(todo)}）。`imgfig.py closeup` で全体と4区画の拡大を作って1枚ずつ "
-                       "Read で開き、区画ごとに分類の対象を探す。確かめたら look.csv の closeup 列に yes と書く")
+                       "Read で開き、区画ごとに分類の対象を探す。確認したら look.csv の closeup 列に yes と書く")
         unknown = list(dict.fromkeys(c["id"] for c in rec.get("captions", []) if c["id"] not in look))
         if unknown:
             out.append(f"図{n}: 確認の表（{Path(look_csv).name}）に無い写真 {len(unknown)} 枚（{', '.join(unknown[:8])}"
@@ -677,7 +677,7 @@ class Canvas:
         self.pt = scale * 72.0          # 1単位あたりのポイント数
         self.cell_h, self.kind, self.n_thumbs = cell_h, kind, 0
         self.return_fig = return_fig    # 既定は None を返す（Quarto のセルの最後の式が図だと、同じ図が2つ出る）
-        self.captions: list[dict] = []     # 写真ごとの説明（render_check が確認の表 data/look.csv と照らす）
+        self.captions: list[dict] = []     # 写真ごとの説明（render_check が確認の表 data/look.csv と照合する）
         self.groups: list[dict] = []       # 群の見出しと、その群の写真
 
     def finish(self):
@@ -696,7 +696,7 @@ class Canvas:
         return self.fig if self.return_fig else None
 
     def group(self, title, items):
-        """群の見出しと写真を記録する（見出しが1つのクラスを言うとき、ほかのクラスも写る写真が入っていないかを照らすため）。"""
+        """群の見出しと写真を記録する（見出しが1つのクラスを言うとき、ほかのクラスも写る写真が入っていないかを照合するため）。"""
         self.groups.append({"title": str(title), "ids": [it.id for it in items]})
 
     def text(self, x, y, s, size=0.17, color=INK, ha="center", va="center", weight="normal", **kw):
@@ -818,7 +818,7 @@ def grid_figure(items, cols: int | None = None, caption=None, color=None, aspect
 
     cols を省くと、スライド上で1枚が最も大きくなる列数にする。aspect は枠の高さ（幅を1として。省くと写真に合わせる）。
     title を渡すと、panels_figure と同じ形の見出し（何の例か）を図の上に書く。counts=True で見出しに「N枚」を付ける。
-    見出しは群の見出しとして記録され、render_check が確認の表と照らす。
+    見出しは群の見出しとして記録され、render_check が確認の表と照合する。
     """
     items = list(items)
     ch, cap = _cell_h(items, aspect), _cap_h(items, caption)
@@ -1115,7 +1115,7 @@ def review_sheet(items, out, caption=None, cols: int | None = None, per_sheet: i
     """画像を大きく並べ、#番号と説明を添えた確認用の画像を書く。
 
     図の縮小画像やスライドのスクショでは、小さく写るもの（車の中の動物、遠くの群れ、端の鳥）や、よく似た種を見分けられない。
-    画像について書く前に、この画像を Read で開いて1枚ずつ確かめる。元の写真（it.original）があれば、それを長辺480pxで
+    画像について書く前に、この画像を Read で開いて1枚ずつ確認する。元の写真（it.original）があれば、それを長辺480pxで
     3列・1枚9つずつ並べる（無ければ縮小画像を256pxで6列・24ずつ）。それでも小さい物は、元の写真を直接 Read で開く。
     caption は Item → 文字列（改行可。ラベル・データ・撮影者の題名など）。枚数が per_sheet を超えると、out の名前に
     -2, -3 … を付けて分ける。返り値は書いたファイル。
@@ -1201,7 +1201,7 @@ def zoom_figure(entries, caption=None, cols: int | None = None, color=ORANGE, ca
 
     entries は [(item, (x0, y0, x1, y1)), ...]。枠は写真の幅・高さに対する割合（0〜1、左上が 0,0）。拡大は元の写真
     （it.original）があればそこから切り出す（縮小画像を拡大すると細部が出ない）。枠は locate の目盛りつき画像で位置を
-    読んで決め、描いた図を Read で開いて、枠の中に対象が入っていることを必ず確かめる。caption は Item → 文字列（改行可）。
+    読んで決め、描いた図を Read で開いて、枠の中に対象が入っていることを必ず確認する。caption は Item → 文字列（改行可）。
     """
     entries = list(entries)
     cols = cols or min(2, len(entries))
@@ -1310,10 +1310,10 @@ def main() -> int:
     sh.add_argument("--images", help="元の写真の置き場所（省略時は thumbs と同じ階層の images/ があればそれ）")
     sh.add_argument("--out", required=True)
 
-    ck = sub.add_parser("check-look", help="図の説明・群の見出しを確認の表（data/look.csv）と照らす（render_check.sh が呼ぶ）")
+    ck = sub.add_parser("check-look", help="図の説明・群の見出しを確認の表（data/look.csv）と照合する（render_check.sh が呼ぶ）")
     ck.add_argument("--report", required=True)
     ck.add_argument("--look", required=True)
-    ck.add_argument("--html", help="描画した HTML。スライドの文字の枚数を、ラベルの数・確認の表の数と照らす")
+    ck.add_argument("--html", help="描画した HTML。スライドの文字の枚数を、ラベルの数・確認の表の数と照合する")
     ck.add_argument("--data", help="データの表の置き場所（省略時は look.csv と同じフォルダ）")
     ck.add_argument("--qmd", help="デッキの qmd。`<!-- counts: checked 理由 -->` を書いた枚を、タイトルの枚数の検査から外す")
 
@@ -1386,7 +1386,7 @@ def main() -> int:
             o = orig / f"{i}.jpg" if orig else None
             it = Item(i, Path(a.thumbs) / f"{i}.jpg", original=o if o and o.exists() else None)
             files.append(closeup_image(it, Path(a.out) / f"{i}.jpg", header=header))
-        print(f"{len(files)} images -> {a.out}（1枚ずつ Read で開き、確かめたら look.csv の closeup 列に yes と書く）")
+        print(f"{len(files)} images -> {a.out}（1枚ずつ Read で開き、確認したら look.csv の closeup 列に yes と書く）")
         return 0
 
     if a.cmd == "sheet":

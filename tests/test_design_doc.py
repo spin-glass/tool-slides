@@ -1,4 +1,4 @@
-"""design-doc スキルの検査（check_doc.py / claims.py）と、slides の lint の確認型の規則を fixtures で確かめる。
+"""design-doc スキルの検査（check_doc.py / claims.py）と、slides の lint の確認型の規則を fixtures で確認する。
 
     python3 -m unittest discover -s tests -v
 """
@@ -76,6 +76,14 @@ class Claims(unittest.TestCase):
 
 
 class DesignDoc(unittest.TestCase):
+    def test_workplace_wording_in_design_doc(self):
+        """設計書にも、職場で使わない言い換えの warning を出す（tool-notes-inbox #22）。"""
+        d = Path(tempfile.mkdtemp())
+        (d / "doc.md").write_text("# 運用\n\n## 日次\n\n経理課が「保留」の項目を毎日20分で確かめる。\n\n"
+                                  "情報システム課が月次で閾値を確認する。\n", encoding="utf-8")
+        findings, _, _ = verbosity.analyze(d / "doc.md", siblings=False)
+        self.assertEqual([f.rule for f in findings if f.rule == "wording"], ["wording"])
+
     def test_ok_document(self):
         self.assertEqual(doc_rules(FIX / "design/ok.md", "block"), [])
         self.assertEqual(doc_rules(FIX / "design/ok.md", "warning"), [])
@@ -173,7 +181,7 @@ class Restatement(TempDoc):
         self.assertIn("決め方", found[0])
 
     def test_long_summary(self):
-        body = "経理課が「保留」の項目を毎日20分で確かめ、週次で誤りの記録を30分で見直す。" * 10
+        body = "経理課が「保留」の項目を毎日20分で確認し、週次で誤りの記録を30分で見直す。" * 10
         path = self.doc(f"# 題\n\n## 1. 要点\n\n{body}\n\n{body}\n\n## 2. 運用\n\n| 周期 | 作業 | 担当 |\n|---|---|---|\n"
                         "| 日次 | 確認 | 経理課 |\n| 週次 | 見直し | 経理課 |\n| 月次 | 評価 | 情報システム課 |\n")
         self.assertEqual(len(self.messages(path, "summary-long")), 1)
@@ -200,7 +208,7 @@ class Restatement(TempDoc):
 
     def test_read_limit_from_core(self):
         filler = "\n\n".join(["関係者が密に連携し、継続的に改善することが重要である。"] * 12)
-        info = "経理課が「保留」の項目を毎日確かめ、情報システム課が月次で閾値を評価する。"
+        info = "経理課が「保留」の項目を毎日確認し、情報システム課が月次で閾値を評価する。"
         source = f"# 原文\n\n## 1. 概要\n\n{info}\n\n{filler}\n"
         _, m0, _ = verbosity.analyze(self.doc("# 仮\n", source=source).parent / "_source/doc.md", siblings=False)
         self.assertGreater(m0.cut, m0.core)                       # 原文の大半が削除候補
@@ -233,7 +241,7 @@ class Restatement(TempDoc):
         self.assertNotIn("3回連続", listed)                     # 半角1字は見ない
 
     def test_figure_first_only_for_long_documents(self):
-        para = "経理課が「保留」の項目を毎日20分で確かめ、週次で誤りの記録を30分で見直す。情報システム課は月次で閾値を評価する。"
+        para = "経理課が「保留」の項目を毎日20分で確認し、週次で誤りの記録を30分で見直す。情報システム課は月次で閾値を評価する。"
         long_doc = "# 題\n\n## 1. 要点\n\n" + "\n\n".join(para.replace("毎日", f"{i}日目に") for i in range(30)) + "\n\n## 2. 運用\n\n本文。\n"
         self.assertGreaterEqual(verbosity.analyze(self.doc(long_doc), siblings=False)[1].read, 1500)
         self.assertEqual(len(self.messages(self.doc(long_doc), "figure-first")), 2)
@@ -254,7 +262,7 @@ class Restatement(TempDoc):
         self.assertTrue(any("作業の文" in why for _, why in cands))
 
     def test_read_limit_excludes_figure_labels(self):
-        info = "経理課が「保留」の項目を毎日20分で確かめ、情報システム課が月次で閾値を評価する。"
+        info = "経理課が「保留」の項目を毎日20分で確認し、情報システム課が月次で閾値を評価する。"
         source = "# 原文\n\n## 1. 概要\n\n" + "\n\n".join(info.replace("毎日", f"{i}日目に") for i in range(8)) + "\n"
         fig = "\n\n```mermaid\nflowchart LR\n  A[取り込み] --> B[読み取り] --> C[「保留」の確認]\n```\n"
         same = self.doc(source.replace("# 原文", "# 題") + fig, source=source)
@@ -271,7 +279,7 @@ class Restatement(TempDoc):
 
 def para(i: int) -> str:
     """数字と担当を含む、削除候補にならない段落（約70字）。"""
-    return (f"経理課が{i}日目に「保留」の項目を{10 + i}分で確かめ、週次で誤りの記録を見直す。"
+    return (f"経理課が{i}日目に「保留」の項目を{10 + i}分で確認し、週次で誤りの記録を見直す。"
             "情報システム課は月次で閾値を評価し、承認を経て反映する。")
 
 

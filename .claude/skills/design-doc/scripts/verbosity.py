@@ -24,7 +24,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "slides" / "scripts"))
-from lint_slides import load_ng_words, strip_md, zen_len  # noqa: E402
+from lint_slides import WORDING_HINT, load_ng_words, strip_md, zen_len  # noqa: E402
 
 NG_FILES = (HERE.parent.parent / "slides" / "references" / "ng_words.md", HERE.parent / "references" / "ng_doc.md")
 FILLER_CLASSES = ("generic", "meta", "obvious", "hedge")
@@ -359,6 +359,10 @@ def analyze(path: Path, ng: dict[str, list[re.Pattern]] | None = None, siblings:
             if m:
                 findings.append(Finding("warning", u.line, "buzzword", f"`{m.group(0)}`。具体的な対象・数値に置き換える"))
                 break
+        for p in ng.get("wording", []):
+            m = p.search(QUOTE_RE.sub("", u.text))
+            if m:
+                findings.append(Finding("warning", u.line, "wording", f"`{m.group(0)}` は職場で使わない言い方。{WORDING_HINT}"))
         if n > LIMITS["unit_chars_warn"]:
             findings.append(Finding("warning", u.line, "unit-long",
                                     f"段落が全角{n:.0f}字 > {LIMITS['unit_chars_warn']}字。1段落1論点にし、条件の列挙は表にする"))

@@ -1,4 +1,4 @@
-"""archfig.py（qmd に書いたテキストから構成図を描く）を確かめる。
+"""archfig.py（qmd に書いたテキストから構成図を描く）を確認する。
 
     .venv/bin/python -m unittest discover -s tests
 

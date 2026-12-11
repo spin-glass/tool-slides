@@ -1,4 +1,4 @@
-"""lint_slides.py の検査が fixtures で期待どおりに出ることを確かめる。
+"""lint_slides.py の検査が fixtures で期待どおりに出ることを確認する。
 
     python3 -m unittest discover -s tests -v
 """
@@ -192,7 +192,7 @@ if __name__ == "__main__":
 class DocumentDensity(unittest.TestCase):
     """density: document のデッキだけ、本文の量の上限を緩め、タイトルの体言止めを許す。宣言の無いデッキは変えない。"""
 
-    BODY = "\n".join(f"- 経理課が{i}日目に保留の項目を確かめ、読み誤りを台帳に記録する" for i in range(7))
+    BODY = "\n".join(f"- 経理課が{i}日目に保留の項目を確認し、読み誤りを台帳に記録する" for i in range(7))
 
     def deck(self, density: str) -> list:
         with tempfile.TemporaryDirectory() as d:
@@ -225,7 +225,7 @@ class StandaloneTexts(unittest.TestCase):
             p = Path(d) / "index.qmd"
             p.write_text("---\ntitle: 架空\n---\n\n<!-- audience: 経理部長（OCR は知らない） -->\n<!-- action: 承認する -->\n"
                          "<!-- minutes: 5 -->\n<!-- budget: 2 -->\n<!-- status: approved -->\n\n## 表紙だけの枚\n\n"
-                         "## 請求書は届いた日に OCR で読み取ります\n\n<!-- type: text -->\n\n- 保留の項目だけ経理課が確かめる <!-- 内部メモ -->\n\n"
+                         "## 請求書は届いた日に OCR で読み取ります\n\n<!-- type: text -->\n\n- 保留の項目だけ経理課が確認する <!-- 内部メモ -->\n\n"
                          "![読み取りの流れ](flow.png)\n\n::: {.notes}\n話す文は入れない\n:::\n\n<!-- appendix -->\n\n## 付録\n\n- 付録は入れない\n",
                          encoding="utf-8")
             deck = lint.parse_deck(p)
@@ -234,7 +234,7 @@ class StandaloneTexts(unittest.TestCase):
             text = texts[0][1]
             self.assertIn("聴衆: 経理部長", text)
             self.assertIn("## 請求書は届いた日に OCR で読み取ります", text)
-            self.assertIn("- 保留の項目だけ経理課が確かめる", text)
+            self.assertIn("- 保留の項目だけ経理課が確認する", text)
             self.assertNotIn("内部メモ", text)
             self.assertNotIn("話す文", text)
             self.assertIn("[画像] 読み取りの流れ", text)
@@ -251,7 +251,7 @@ class TitleStyle(unittest.TestCase):
             p = Path(d) / "index.qmd"
             p.write_text(f"---\ntitle: 架空\n{front}---\n\n<!-- audience: 経理部 -->\n<!-- action: 読んで承認する -->\n"
                          f"<!-- minutes: 5 -->\n<!-- budget: 1 -->\n<!-- status: approved -->\n{extra_meta}\n"
-                         f"## {heading}\n\n<!-- type: text -->\n\n- 経理課が保留の項目を確かめる\n", encoding="utf-8")
+                         f"## {heading}\n\n<!-- type: text -->\n\n- 経理課が保留の項目を確認する\n", encoding="utf-8")
             deck = lint.parse_deck(p)
             return deck, [(i.severity, i.rule) for i in lint.check_deck(deck, NG)]
 
@@ -367,7 +367,7 @@ class HookOwnership(unittest.TestCase):
 class Motion(unittest.TestCase):
     """motion: true（既定）＝枚を開くと図解の部品が動く／false＝最終状態で出し、段階送りもしない（filters/motion.lua）。"""
 
-    def deck(self, front: str, body: str = "- 経理課が保留の項目を確かめる\n") -> tuple:
+    def deck(self, front: str, body: str = "- 経理課が保留の項目を確認する\n") -> tuple:
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "index.qmd"
             p.write_text(f"---\ntitle: 架空\n{front}---\n\n<!-- audience: 経理部 -->\n<!-- action: 読んで承認する -->\n"
@@ -396,7 +396,7 @@ class Motion(unittest.TestCase):
         self.assertNotIn(("warning", "motion-steps"), found)
         _, found = self.deck("motion: false\n", cell)
         self.assertIn(("warning", "motion-steps"), found)
-        _, found = self.deck("motion: false\n", "::: {.nonincremental}\n- 経理課が確かめる\n:::\n")
+        _, found = self.deck("motion: false\n", "::: {.nonincremental}\n- 経理課が確認する\n:::\n")
         self.assertNotIn(("warning", "motion-steps"), found)
         _, found = self.deck("motion: false\nincremental: true\n")
         self.assertIn(("warning", "motion-steps"), found)
@@ -433,7 +433,7 @@ class FeedbackRules(unittest.TestCase):
     """利用者の指摘のまとめ（受信箱 #16）から足した検査。決まりが文書にあるだけでは繰り返されたもの。"""
 
     HEAD = ("---\ntitle: t\n---\n\n<!-- audience: 経理部 -->\n<!-- audience-knows: 先月の報告書 -->\n"
-            "<!-- audience-cares: 締めが遅れないか -->\n<!-- audience-does: 確かめる -->\n<!-- action: 確かめる -->\n"
+            "<!-- audience-cares: 締めが遅れないか -->\n<!-- audience-does: 確認する -->\n<!-- action: 確認する -->\n"
             "<!-- minutes: 3 -->\n<!-- budget: 2 -->\n<!-- status: approved -->\n{extra}\n")
 
     def found(self, body: str, extra: str = "", ng=None, head: str | None = None):
@@ -472,6 +472,21 @@ class FeedbackRules(unittest.TestCase):
         head = self.HEAD.format(extra="").replace("<!-- audience-cares: 締めが遅れないか -->\n", "")
         self.assertIn(("warning", "audience-detail"), self.found(self.slide("結果", "誤りが減った"), head=head))
         self.assertNotIn(("warning", "audience-detail"), self.found(self.slide("結果", "誤りが減った")))
+
+    def test_workplace_wording(self):
+        """職場で使わない言い換え（tool-notes-inbox #22）。12語それぞれに1件、普通の使い方と「」の引用には出ない。"""
+        for line in ["結果と照らす", "設定を確かめる", "失敗を知らせる", "受け口に送る", "錠をかける", "置き場に置く",
+                     "溜まりが増える", "止まったら動き直す", "上げる先に連絡する", "持ち主に聞く", "失敗した分を流し直す",
+                     "試験の画像を見る"]:
+            with self.subTest(line=line):
+                self.assertEqual(self.found(self.slide("運用", line)).count(("warning", "wording")), 1)
+        for line in ["お知らせを出す", "置き場所を決める", "台帳と照らし合わせる", "施錠する", "データが溜まります",
+                     "「確かめる」とは書かない", "設定を確認して通知する"]:
+            with self.subTest(line=line):
+                self.assertNotIn(("warning", "wording"), self.found(self.slide("運用", line)))
+        d = Path(tempfile.mkdtemp())
+        (d / "sheet.md").write_text("# 見出し\n保存先を確認する\n置き場に置く\n", encoding="utf-8")
+        self.assertEqual([(i.rule, i.line) for i in lint.check_text(d / "sheet.md", NG)], [("wording", 3)])
 
     def test_user_dictionary_blocks_banned_words_and_text_mode_reads_any_file(self):
         d = Path(tempfile.mkdtemp())

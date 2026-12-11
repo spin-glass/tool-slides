@@ -1,4 +1,4 @@
-"""send_feedback.py（改善点を作者に送る）の検査と送信を、手元の HTTP サーバーに向けて確かめる。外には送らない。
+"""send_feedback.py（改善点を作者に送る）の検査と送信を、手元の HTTP サーバーに向けて確認する。外には送らない。
 
     python3 -m unittest discover -s tests -v
 """
@@ -46,7 +46,7 @@ class BuildPayload(unittest.TestCase):
 
 
 class _Inbox(BaseHTTPRequestHandler):
-    """受け口の代わり。受けた JSON を覚え、決めた状態コードと message を返す"""
+    """エンドポイントの代わり。受けた JSON を覚え、決めた状態コードと message を返す"""
     received: list = []
     reply = (201, {"ok": True, "message": "送信しました。ありがとうございます"})
 

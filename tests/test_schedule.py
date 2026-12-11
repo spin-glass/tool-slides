@@ -1,4 +1,4 @@
-"""schedule.py（qmd に書いたテキストから線表を描く）の読み方を確かめる。
+"""schedule.py（qmd に書いたテキストから線表を描く）の読み方を確認する。
 
     .venv/bin/python -m unittest discover -s tests
 """

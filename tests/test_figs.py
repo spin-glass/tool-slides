@@ -1,4 +1,4 @@
-"""figs.py（Claude Design「スライド型見本」の図）が、デッキと同じ色で描けることを確かめる。
+"""figs.py（Claude Design「スライド型見本」の図）が、デッキと同じ色で描けることを確認する。
 
     .venv/bin/python -m unittest discover -s tests
 """
@@ -25,7 +25,7 @@ def scss(name: str) -> str:
 
 class Colors(unittest.TestCase):
     def test_same_as_theme(self):
-        # 色の正本は _brand.yml。テーマ（custom.scss の $brand-*）と figs が同じ palette を指すことを確かめる
+        # 色の正本は _brand.yml。テーマ（custom.scss の $brand-*）と figs が同じ palette を指すことを確認する
         import yaml
         pal = yaml.safe_load((ROOT / "_brand.yml").read_text(encoding="utf-8"))["color"]["palette"]
         self.assertEqual(figs.BLUE, pal["blue"])

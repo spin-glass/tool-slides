@@ -37,4 +37,4 @@ python3 ~/.claude/skills/slides/scripts/send_feedback.py --body-file feedback.md
 curl -sS -X POST https://notes.spin-glass.dev/api/feedback -H 'content-type: application/json' --data-binary @feedback.json
 ```
 
-受け口の仕様（項目と上限）は https://notes.spin-glass.dev/llms.txt の「ノート以外の送り先」にある。
+エンドポイントの仕様（項目と上限）は https://notes.spin-glass.dev/llms.txt の「ノート以外の送り先」にある。

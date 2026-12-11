@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """send_feedback.py — tool-slides の不具合・改善点を作者に送る。認証は要らない。
 
-送り先は notes.spin-glass.dev の JSON の受け口（target: tool-slides）。作者の非公開の受信箱に入り、公開されない。
+送り先は notes.spin-glass.dev の JSON のエンドポイント（target: tool-slides）。作者の非公開の受信箱に入り、公開されない。
 トークンやログインを置けない端末からも、標準ライブラリだけで送れる。
 
     python3 ~/.claude/skills/slides/scripts/send_feedback.py --location "lint_slides.py の title-length" --body-file feedback.md
@@ -28,11 +28,11 @@ from pathlib import Path
 
 ENDPOINT = "https://notes.spin-glass.dev/api/feedback"
 TARGET = "tool-slides"
-# 受け口の上限と同じ値（字数はコードポイントで数える）
+# エンドポイントの上限と同じ値（字数はコードポイントで数える）
 MAX_BODY_CHARS = 30000
 MAX_LOCATION_CHARS = 200
 MAX_VERSION_CHARS = 100
-# 受け口（JavaScript）の \w は ASCII だけなので、ここも ASCII に限る
+# エンドポイント（JavaScript）の \w は ASCII だけなので、ここも ASCII に限る
 VERSION_RE = re.compile(r"^[\w.\-+/:@() ]+$", re.ASCII)
 
 
@@ -47,7 +47,7 @@ def repo_version(path: Path) -> str:
 
 
 def build_payload(body: str, location: str = "", version: str = "") -> dict:
-    """受け口に送る JSON。受け口と同じ検査をして、通らなければ ValueError"""
+    """エンドポイントに送る JSON。エンドポイントと同じ検査をして、通らなければ ValueError"""
     body = body.replace("\r\n", "\n").replace("\r", "\n").strip()
     if not body:
         raise ValueError("本文が空です")
@@ -68,7 +68,7 @@ def build_payload(body: str, location: str = "", version: str = "") -> dict:
 
 
 def send(payload: dict, endpoint: str = ENDPOINT, timeout: float = 30) -> tuple[int, str]:
-    """送って（HTTP の状態コード, 受け口の message）を返す"""
+    """送って（HTTP の状態コード, エンドポイントの message）を返す"""
     req = urllib.request.Request(
         endpoint,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),

@@ -250,7 +250,7 @@ def check_document(path: Path, render: bool = False) -> list[Issue]:
             issues.append(Issue("warning", ln, "mermaid-halfwidth",
                                 "半角の文字を含む行が一番長いラベル（" + "、".join(f"「{x[:14]}」" for x in risky[:6]) + "）は、描くと右端が欠ける。"
                                 "全角だけの行を一番長くするよう <br> で折るか（「スコアが<br>0.7以上」）、半角を減らす（「原文 §3」→「原文の3章」）。"
-                                "直したら PNG で端を確かめる"))
+                                "直したら PNG で端を確認する"))
         # 図のラベルの章参照。図の中の「§6」は読み手に何も伝えず（ラベルは名詞にする）、描くと欠けやすい
         reflabs = [next(g for g in m.groups() if g) for m in verbosity.LABEL_RE.finditer(plain)]
         reflabs = [x for x in reflabs if REF_RE.search(x)]
@@ -279,7 +279,7 @@ def check_document(path: Path, render: bool = False) -> list[Issue]:
         m = PLACEHOLDER_RE.search(raw)
         if m:
             issues.append(Issue("block", ln, "placeholder",
-                                f"未確定の記述 `{m.group(0)}`。値を確かめて埋めるか、未決なら [要確認] と書いて未決事項の節に載せる"))
+                                f"未確定の記述 `{m.group(0)}`。値を確認して埋めるか、未決なら [要確認] と書いて未決事項の節に載せる"))
 
     # 冗長さ（一般論・前置き・ヘッジ、削除候補、繰り返し、長すぎる段落・章）
     findings, metrics, _ = verbosity.analyze(path)
@@ -306,7 +306,7 @@ def check_document(path: Path, render: bool = False) -> list[Issue]:
             if missing:
                 issues.append(Issue("warning", 1, "claims-unused",
                                     f"設計書に載せるはずの主張が本文に出てこない: {', '.join(missing)}。"
-                                    "削りすぎていないか確かめ、載せるなら正本の章に <!-- claims: C1 --> で添える"))
+                                    "削りすぎていないか確認し、載せるなら正本の章に <!-- claims: C1 --> で添える"))
             # 主張IDは本文に見せない（読み手は claims.csv を見ない）。すべて <!-- claims: … --> に書く
             status = {r["id"]: r.get("status", "") for r in rows if r.get("id")}
             body = re.sub(r"<!--.*?-->", "", path.read_text(encoding="utf-8"), flags=re.S)

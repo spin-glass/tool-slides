@@ -156,9 +156,9 @@ else
   echo "HTML -> ${HTML}（1つにまとめた形）"
 fi
 
-# どの版の tool-slides（テーマ・部品）で描いたかを記録に残す（別の置き場のデッキで、古い版のまま描いていても気づけるように）
+# どの版の tool-slides（テーマ・部品）で描いたかを記録に残す（別の保存先のデッキで、古い版のまま描いていても気づけるように）
 echo "tool-slides: ${REPO} @ $(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo '(git なし)') / quarto $(quarto --version 2>/dev/null)"
-# スキルが大元（origin/main）より遅れていると、大元で直した決まりや検査が届かない。遅れていれば知らせる。
+# スキルが大元（origin/main）より遅れていると、大元で直した決まりや検査が届かない。遅れていれば通知する。
 # 数えるのは手元にある origin/main。取り直し（fetch）は週に1回まで、裏で走らせて待たない（結果は次の回から効く。
 # ネットワークが無ければ黙る）。SLIDES_NO_FETCH=1 で取り直さない
 if git -C "$REPO" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -283,7 +283,7 @@ PYEOF
 import html, json, re, sys
 m = re.search(r"data-layout=\"([^\"]*)\"", sys.stdin.read())
 if not m:
-    print("（下端のはみ出しは測れなかった。スクショで確かめる）")
+    print("（下端のはみ出しは測れなかった。スクショで確認する）")
     sys.exit(0)
 bad = 0
 for r in json.loads(html.unescape(m.group(1))):
@@ -294,14 +294,14 @@ for r in json.loads(html.unescape(m.group(1))):
     over_edge = r["bottom"] - r["height"]
     band, band_over = max(r["overlaps"].items(), key=lambda kv: kv[1], default=("", 0))
     over = max(over_edge, band_over)
-    if over <= 8:      # 数px は図の余白の重なり。小さいものは知らせない
+    if over <= 8:      # 数px は図の余白の重なり。小さいものは通知しない
         continue
     bad += 1
     if over_edge >= band_over:
         where = f"下端を約{over_edge}px 越えている"
     else:
         name = {".source": "出典行", ".check": "確認点の帯"}.get(band, f"帯（{band}）")
-        where = f"{name}に約{band_over}px 重なっている（図の下の余白のこともあるので、スクショで読めるか確かめる）"
+        where = f"{name}に約{band_over}px 重なっている（図の下の余白のこともあるので、スクショで読めるか確認する）"
     tall = max(r["imgs"] or [0])
     if tall > over:
         k = (tall - over) / tall
@@ -333,11 +333,11 @@ for n, r in enumerate(rows, 1):
 PYEOF
 fi
 
-# 図の写真ごとの説明・群の見出しを、確認の表（data/look.csv: id, classes, note）と照らす
+# 図の写真ごとの説明・群の見出しを、確認の表（data/look.csv: id, classes, note）と照合する
 if [[ -s "$REPORT" && -f "$DECK_DIR/data/look.csv" ]]; then
   "$PY" "$(dirname "$0")/imgfig.py" check-look --report "$REPORT" --look "$DECK_DIR/data/look.csv" --html "$HTML" --qmd "$QMD"
 elif [[ -s "$REPORT" ]] && grep -q '"captions": \[{' "$REPORT"; then
-  echo "WARNING 写真の図があるが data/look.csv が無い（元の写真で確かめた、写っている対象の表を作る）"
+  echo "WARNING 写真の図があるが data/look.csv が無い（元の写真で確認した、写っている対象の表を作る）"
 fi
 
 # 図のファイルサイズ（公開ページの重さ）。写真を並べた図は PNG だと1枚1MBを超える
