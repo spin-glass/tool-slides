@@ -27,6 +27,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import re
@@ -1004,6 +1005,7 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
         issues.append(Issue("warning", 1, None, "hedge-density",
                             f"本編のヘッジ・言い訳語 {hedge_total}個 / {len(main)}枚。素材不足なら書き足さず本人に不足情報を尋ねる"))
 
+    issues.extend(check_unused_names(deck))
     issues.sort(key=lambda x: (x.severity != "block", x.line))
     return issues
 
@@ -1199,6 +1201,60 @@ def first_run(session: str, transcript: str) -> bool:
         if old != mark:
             old.unlink(missing_ok=True)
     return True
+
+
+def check_unused_names(deck: Deck) -> list[Issue]:
+    """{python} のセルで定義したのに、どのセルにも本文の `{python} 名前` にも使われない名前を知らせる。
+
+    枚を外したあとに計算だけが残ると、一次データが動いたときにその計算で描画が止まる。
+    数えないもの: `_` で始まる名前、組で受ける代入（`fig, ax = plt.subplots()` の使わない片方）、import
+    （読み込むだけで効くモジュールがある）。セルの設定の `#| …: !expr 名前` は使ったものとみなす。
+    """
+    cells: list[tuple[int, str]] = []
+    lines = deck.all_lines
+    i = 0
+    while i < len(lines):
+        m = FENCE_RE.match(lines[i])
+        if m and m.group(3).strip().startswith("{python"):
+            fence, start, buf = m.group(2), i + 1, []
+            i += 1
+            while i < len(lines) and not (lines[i].strip().startswith(fence) and lines[i].strip().strip(fence[0]) == ""):
+                buf.append(lines[i])
+                i += 1
+            cells.append((start, "\n".join(buf)))
+        i += 1
+    defined: dict[str, int] = {}
+    used: set[str] = set()
+    for start, code in cells:
+        for m in re.finditer(r"^\s*#\|[^\n]*!expr\s+([^\n]+)", code, re.M):
+            used.update(re.findall(r"[A-Za-z_]\w*", m.group(1)))
+        try:
+            tree = ast.parse(code)
+        except SyntaxError:
+            continue
+        for node in tree.body:
+            names: list[str] = []
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                names = [node.name]
+            elif isinstance(node, ast.Assign):
+                names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                names = [node.target.id]
+            for n in names:
+                defined.setdefault(n, start + node.lineno)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                used.add(node.id)
+    for line in lines:   # 本文の `{python} 名前`
+        for expr in re.findall(r"`\{python\}\s*([^`]+)`", line):
+            used.update(re.findall(r"[A-Za-z_]\w*", expr))
+    unused = sorted((ln, n) for n, ln in defined.items() if n not in used and not n.startswith("_"))
+    if not unused:
+        return []
+    names = "、".join(n for _, n in unused[:8]) + ("…" if len(unused) > 8 else "")
+    return [Issue("warning", unused[0][0], None, "unused-name",
+                  f"セルで定義したが使っていない名前が{len(unused)}個（{names}）。外した枚の計算の残りなら消す"
+                  "（一次データを読む計算が残ると、データが動いたときに描画が止まる）")]
 
 
 # ---- hook -----------------------------------------------------------------

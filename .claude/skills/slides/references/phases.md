@@ -89,6 +89,10 @@
 5. `.claude/skills/slides/scripts/render_check.sh decks/<name>`（tool-slides の外なら `~/.claude/skills/slides/scripts/render_check.sh <デッキ>`）で全枚を PNG にし、全枚を Read で目視する。写真の図があれば、図の説明と群の見出しを確認の表（`data/look.csv`）と照らした食い違い、拡大で確かめていない写真、ラベルの数を写真の中身として書いた文、`imgfig.claim`・`imgfig.measured` で確かめていないタイトルの枚数、claim の文と写真の食い違い、確認の表に無い写真、本文が下端を越える枚・出典行や確認点の帯に重なる枚が WARNING で出るので、0件にする（0にできない検査は無視されるようになるので、件数が増えたら必ず原因を見る）。はみ出し・折り返し崩れ・フォント崩れ・読めない図を探し、見つけたら該当スライドだけ直す。画像を並べた図は、スライド上での1枚の大きさの目安が図ごとに表示される。「小さい」と出た図は、見せる枚数を減らすか、図を分ける。図の合計サイズと1MB超の図も表示される。
 6. 最後に `quarto render decks/<name>/index.qmd`（必要なら `--to pptx`／`--to beamer`）で出力する。PDF が要るときは `render_check.sh <デッキ> --pdf` で、検収した PNG を1枚1ページに綴じた `<デッキ>/<フォルダ名>.pdf` を作る（文字は選択できないが、画面と同じ見た目・同じ枚数になる。revealjs の `?print-pdf` は縦長の枚を2ページに分け、6枚が8ページになる）。tool-slides の外のデッキは render_check.sh が出した HTML がそのまま成果物になる。公開まで頼まれているときは tool-slides の `scripts/publish.sh`（公開するのは tool-slides の中のデッキだけ）。
 7. **検査を段階に分ける。** 編集ごとには描画しない検査（`lint_slides.py`、`claims.py`、写真の数の検算。数秒）だけを走らせる。図やレイアウトを変えたときに `render_check.sh` で描く。区切り（本人に見せる前・完成と言う前）には、全枚の目視と出典との照合をサブエージェント（`doc-reviewer`。正本・一次資料・claims.csv・案件の観点のパスを渡す）に任せる（自分で書いた枚は自分で見ても見落とす）。
+   - **`check_deck.sh <デッキ> [--prepare]` は lint → `render_check.sh` を1回で回し、lint に block があれば描画しない。** `--prepare` はデッキのフォルダの `prepare.py`（一次データ → `data/*.csv`）を先に走らせる。一次データが変わったときだけ付ける。
+   - **`render_check.sh` は全枚の Python セルを実行し、1枚につき Chrome を1つ起動する（枚数しだいで数分）。1文字直すたびに回さない。** 直した枚だけを見たいときは `--only 5`（カンマ区切りで複数可）でスクショを絞る。指定しなかった枚の PNG は前のまま残るので、**検収（全枚の目視）では使わない**。
+   - 画像を並べた図（`imgfig` の図の関数）の中身・キャプションの折り返し・1枚の大きさだけを見たいなら、その関数を `return_fig=True` で呼んで PNG に保存し、Read で見る（Quarto もスクショも要らない）。`figs.*` には、この引数は無い。
+   - 同じデッキやプロジェクトを2つのセッションが同時に描画すると出力先と `_freeze` がぶつかるため、`render_check.sh` は `.render_check.lock` で順番待ちにする。「別の描画が走っている」と出たら、終わるまで待つ。
 8. **報告の規律。** 「編集した」と報告する前に、`grep` か `git diff` で反映を確かめる（言っただけで編集していなかった例があった）。検査の結果には、その検査が見ないものを併記する（「数値の照合は数字しか見ない」「lint は文の意味を見ない」「claim の照合は claims のある枚だけ」）。結果を「裏取りした」と読める形で書かない。
 9. ターン終了時に Stop hook が同じ lint を走らせる。block されたら理由に書かれた枚だけを直す。
 10. lint や図の関数を直したら、tool-slides で `.venv/bin/python -m unittest discover -s tests` を通す。
