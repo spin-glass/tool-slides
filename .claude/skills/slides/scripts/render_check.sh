@@ -158,6 +158,24 @@ fi
 
 # どの版の tool-slides（テーマ・部品）で描いたかを記録に残す（別の置き場のデッキで、古い版のまま描いていても気づけるように）
 echo "tool-slides: ${REPO} @ $(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo '(git なし)') / quarto $(quarto --version 2>/dev/null)"
+# スキルが大元（origin/main）より遅れていると、大元で直した決まりや検査が届かない。遅れていれば知らせる。
+# 数えるのは手元にある origin/main。取り直し（fetch）は週に1回まで、裏で走らせて待たない（結果は次の回から効く。
+# ネットワークが無ければ黙る）。SLIDES_NO_FETCH=1 で取り直さない
+if git -C "$REPO" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  BR="$(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+  BEHIND="$(git -C "$REPO" rev-list --count HEAD..origin/main 2>/dev/null || echo 0)"
+  if [[ "$BEHIND" -gt 0 ]]; then
+    echo "WARNING tool-slides が origin/main より ${BEHIND} コミット遅れている（(cd $REPO && git pull) で上げる。大元で直した決まりが届いていない）"
+  fi
+  if [[ -n "$BR" && "$BR" != "main" && "$BR" != "HEAD" ]]; then
+    echo "NOTE tool-slides の作業ツリーが main でないブランチ（${BR}）にいる"
+  fi
+  STAMP="$(git -C "$REPO" rev-parse --absolute-git-dir 2>/dev/null)/slides_last_fetch"
+  if [[ "${SLIDES_NO_FETCH:-0}" != 1 && -z "$(find "$STAMP" -mtime -7 2>/dev/null)" ]]; then
+    touch "$STAMP" 2>/dev/null || true
+    (git -C "$REPO" fetch --quiet origin main >/dev/null 2>&1 &) || true
+  fi
+fi
 if [[ -z "$ONLY" ]]; then rm -rf "$OUT"; fi   # --only は既にある PNG を残す（撮り直すのは指定した枚だけ）
 mkdir -p "$OUT"
 if [[ -s "$NEW" ]]; then cp "$NEW" "$REPORT"; elif [[ -n "$PREV" ]]; then printf '%s\n' "$PREV" > "$REPORT"; fi
@@ -333,6 +351,9 @@ fi
 
 # 検収した PNG から PDF を作る（--pdf）。画面と同じ見た目・同じ枚数になる
 if [[ "$PDF" == 1 ]]; then
+  if grep -qE '\.scrollable\b|scrollable:[[:space:]]*true' "$QMD"; then
+    echo "WARNING 縦にスクロールする枚（.scrollable）がある。この PDF は1枚を 1280x720 の1ページに綴じるので、下が切れる。枚を分けるか、全部を載せたいなら quarto の PDF 出力を使う"
+  fi
   PDF_OUT="$DECK_DIR/$(basename "$DECK_DIR").pdf"
   "$PY" - "$OUT" "$PDF_OUT" <<'PYEOF'
 import sys
