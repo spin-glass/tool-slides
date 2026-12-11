@@ -278,6 +278,16 @@ class TitleStyle(unittest.TestCase):
         self.assertIn(("block", "kicker-missing"), found)
         self.assertNotIn(("warning", "title-style-undeclared"), found)
 
+    def test_undeclared_appendix_only_file_keeps_sentence(self):
+        """付録だけの qmd（本編の枚が無い）も、宣言も章ラベルも無ければ sentence で見る（tool-notes-inbox #20）。"""
+        _, found = self.deck("", "検査を1回にまとめると待ち時間が半分になる", "<!-- appendix -->")
+        self.assertNotIn(("block", "title-length"), found)
+        self.assertEqual(found.count(("warning", "title-style-undeclared")), 1)
+        # 付録の枚に章ラベルがあれば、今までどおり short
+        _, found = self.deck("", "検査を1回にまとめると待ち時間が半分になる {kicker=\"付録\"}", "<!-- appendix -->")
+        self.assertIn(("block", "title-length"), found)
+        self.assertNotIn(("warning", "title-style-undeclared"), found)
+
     def test_short_limits(self):
         _, found = self.deck("", "観測と判定を分けて記録し曖昧を状態として扱う設計 {kicker=\"設計\"}")
         self.assertIn(("block", "title-length"), found)

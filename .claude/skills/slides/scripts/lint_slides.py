@@ -762,8 +762,10 @@ def check_deck(deck: Deck, ng: dict[str, list[re.Pattern]], baseline: Deck | Non
     title_style = str(deck.front.get("title-style", "")).strip().strip("\"'")
     if not title_style:
         # 宣言の無いデッキ: 本編に章ラベルが1つでもあれば short（既定）。1つも無ければ、既定が short に変わる前
-        # （eb0c6c1）からある完全文のデッキとみなして sentence で見て、宣言を促す warning を1件だけ出す
-        main = [s for s in deck.slides if s.level == 2 and not s.appendix]
+        # （eb0c6c1）からある完全文のデッキとみなして sentence で見て、宣言を促す warning を1件だけ出す。
+        # 本編の枚が無い qmd（付録だけを別のファイルに分けたもの）は、付録の枚の見出しで同じ判定をする
+        main = [s for s in deck.slides if s.level == 2 and not s.appendix] \
+            or [s for s in deck.slides if s.level == 2]
         if main and not any(s.kicker for s in main):
             title_style = "sentence"
             if not confirm:
