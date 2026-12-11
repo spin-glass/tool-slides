@@ -15,6 +15,7 @@ lint は、知らない型を止め（block）、型に必要な書き方が本�
 |---|---|---|---|
 | 2〜4個の要素の並び（要点・役割・段階・案） | `cards` | `parts.cards([...])`（段階なら `arrows=True`、推す案は `highlight=`）か、縦の要点なら `parts.steps([...])` | 薄青のカード列（見出し＝青、番号＝橙）／番号付きの行。公式 Slides 型の「カード行・番号付きまとめ」と同じ |
 | 手順・分岐・流れ | `flow` | `parts.flow("""D2""")` | D2＋ELK の図。revealjs では線の順に描く。pptx 主体なら `{mermaid}` のセル |
+| システムの構成（クラウドのプロダクトとデータの流れ） | `architecture` | `archfig.draw("""…""")` | Google Cloud の公式アイコンの箱・プロジェクトの枠・矢印。まだ無い・確かめていないものは橙の点線と札 |
 | 結論を1〜2個の数字で言う | `number` | `parts.stat(値, unit=, label=)`（pptx 主体なら `[値]{.big}`、未取得なら `[要確認]{.tbd .big}`） | 64px の太字、revealjs では数え上がる |
 | 数の比較・推移 | `chart` | `parts.bars(...)`・`parts.echart_bars(...)`（pptx 主体なら `figs.bars(...)` か matplotlib のセル） | 主張の系列だけ青、残りは灰。構成比は `parts.stack`、人数は `parts.pictos` |
 | 前と後・現行と変更後・A案とB案 | `pair` | `:::: {.columns .pair}` | 左＝前（灰の見出し）、`[→]{.arrow}`、右＝後（青の縦線と見出し）。前後の関係がない並列なら `.accent-left` |
@@ -157,6 +158,33 @@ OCR で読み取り、自信がない項目だけ人が確かめる
 ```
 
 - 1行目は担当の名前だけ。2行目以降はその担当がやることを1〜2行。`timeline` の下に置くと、いつ誰が何をするかが1枚で読める。
+
+### architecture（構成図）
+
+```python
+#| fig-alt: "利用者の要求を Cloud Run の API が受けて Cloud SQL に書く。夜の集計は Cloud Scheduler が起動し、BigQuery に書く（未作成）。"
+_ = archfig.draw("""
+列間 0.6 0.45 1.1
+凡例 橙の点線＝まだ無いもの（札に理由）
+枠 prd 1-3,0-1  example-prod
+箱 usr 0,0      -                利用者｜ブラウザ
+箱 api 1,0      cloud-run        Cloud Run｜API
+箱 db  2,0      cloud-sql        Cloud SQL｜注文
+箱 sch 1,1      developer-tools  Cloud／Scheduler｜夜に起動
+箱 job 2,1      cloud-run        Cloud Run｜集計の処理
+箱 bq  3,0-1    bigquery         BigQuery｜集計の結果   [未作成]
+矢印 usr > api
+矢印 api > db
+矢印 sch > job
+矢印 job > bq   書き込み
+""", icons="icons")
+```
+
+- 書き方（箱・枠・矢印・札・頭の行）は `scripts/archfig.py` の冒頭。位置は列と行の番号だけで書き、図の大きさは列と行から決まる（セルの `fig-width` は効かない）
+- 図に載せる構成は、コードか設計書で確かめたものだけにする。確かめられないものは `[未確認]` の札で残す
+- 重なる箱、ほかの箱を横切る矢印、収まらない文字、プロダクトと合わないアイコンは `ArchError` で止まる。直すのは qmd のテキスト
+- プロジェクトをまたぐ図は、プロジェクトごとに `枠 … [青]` を並べ、枠をまたぐ矢印の文字に、要る権限と頼む先を書く
+- 出典の行と重なるなら、`凡例の位置` で凡例を空いたマスへ移し、見出しに `{.nostretch}` を付ける。それでも重なるなら `幅` と `表示の幅` を組にして縮める（文字も同じ割合で小さくなるので、報告に書く）
 
 ### timeline / direction / chart（図）
 

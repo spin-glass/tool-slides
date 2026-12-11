@@ -108,6 +108,7 @@ Python は `$SLIDES_PYTHON` → プロジェクトの `.venv` → tool-slides �
 - 最後の枚は、聴衆にしてほしい行動をタイトルに書いて終える
 - 一次データ（ログ・JSON・クエリの出力など）の集計はデッキのフォルダの `prepare.py` に置いて `data/*.csv` へ書き、qmd のセルは `data/` を読むだけにする（描画が速くなり、一次データが動いても描画が止まらない。assert は prepare.py 側に、タイトルの数字との照合だけ qmd 側に置く）
 - 週単位の線表は `schedule.draw("""…""")` で日程を qmd に1行1タスクで書く（本人が qmd で直せる。書き方は `scripts/schedule.py` の冒頭）。デッキごとの描画スクリプトを作らない
+- システムの構成図は `archfig.draw("""…""")` で、構成を qmd に1行1つで書く（書き方とアイコンの入手は `scripts/archfig.py` の冒頭）
 - 数値・表・グラフはコードセルで計算・描画し、手で写さない。写真の枚数・タイトルの数字・標本（分母）・確かめられない値の書き方は `references/phases.md` のフェーズ3
 - 具体例の画像で説明するときは `references/images.md` の手順に従う（元の写真で1枚ずつ見る、確認の表 `data/look.csv`、`imgfig.claim`）
 
