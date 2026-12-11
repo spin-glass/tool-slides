@@ -41,7 +41,7 @@ lint は、知らない型を止め（block）、型に必要な書き方が本�
 
 - 見出しは話題を言う1行の句（全角20字まで、体言止め可）。章ラベル（`kicker`）はデッキで揃えた語（問い／設計／運用／評価／根拠／限界／結論 など、全角8字まで）で、見出しの上に小さく橙で出る（`filters/kicker.lua`・`theme/custom.scss`）。
 - この枚の主張（so-what）は本文の1行目に `[文]{.lead}` で書く。タイトル連読（`--titles`）は「章｜見出し」で出るので、骨子の承認では `.lead` の文も添えて論旨を確かめる。
-- 完全文のアクションタイトル（旧来の様式）にするデッキは YAML に `title-style: sentence`（全角40字以内・述語で終える・体言止めは block）。確認型（`kind: confirm`）は常にこちら。
+- 完全文のアクションタイトル（旧来の様式）にするデッキは YAML に `title-style: sentence`（全角40字以内・述語で終える・体言止めは block）。確認型（`kind: confirm`）は常にこちら。`title-style` を書かず、本編のどの枚にも章ラベルが無いデッキ（既定が short に変わる前からあるデッキ）は、sentence として見て warning `title-style-undeclared` を1件だけ出す。リポジトリの外の既存のデッキは `title-style: sentence` を足すか、短い見出しに直す。
 
 ## 書き方
 

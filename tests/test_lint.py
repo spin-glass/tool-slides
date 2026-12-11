@@ -261,8 +261,22 @@ class TitleStyle(unittest.TestCase):
         self.assertEqual(deck.slides[0].title, "観測と判定を分ける")
         self.assertNotIn(("block", "title-taigen"), found)            # 体言止めは短い見出しの様式では可
         self.assertNotIn(("block", "kicker-missing"), found)
-        _, found = self.deck("", "観測と判定を分ける")
+        # 章ラベルを使うデッキ（1枚でも kicker がある）は、宣言が無くても short。章ラベルの無い枚は block
+        _, found = self.deck("", "観測と判定を分ける {kicker=\"設計\"}\n\n<!-- type: text -->\n\n- 事実\n\n## 修正を始める引き金")
         self.assertIn(("block", "kicker-missing"), found)
+        self.assertNotIn(("warning", "title-style-undeclared"), found)
+
+    def test_undeclared_deck_without_kickers_keeps_sentence(self):
+        """既定が short に変わる前（eb0c6c1）からある、宣言も章ラベルも無いデッキは、上げる前と同じ判定に warning 1件だけ。"""
+        _, found = self.deck("", "検査を1回にまとめると待ち時間が半分になる")
+        self.assertNotIn(("block", "kicker-missing"), found)
+        self.assertNotIn(("block", "title-length"), found)
+        self.assertEqual(found.count(("warning", "title-style-undeclared")), 1)
+        _, found = self.deck("", "観測と判定の2層")   # sentence の決まり（体言止めの block）は効く
+        self.assertIn(("block", "title-taigen"), found)
+        _, found = self.deck("title-style: short\n", "検査を1回にまとめると待ち時間が半分になる")   # 宣言すれば short
+        self.assertIn(("block", "kicker-missing"), found)
+        self.assertNotIn(("warning", "title-style-undeclared"), found)
 
     def test_short_limits(self):
         _, found = self.deck("", "観測と判定を分けて記録し曖昧を状態として扱う設計 {kicker=\"設計\"}")
@@ -285,6 +299,59 @@ class TitleStyle(unittest.TestCase):
         deck, _ = self.deck("", "観測と判定を分ける {kicker=\"設計\"}")
         self.assertIn("設計｜観測と判定を分ける", lint.title_list(deck))
         self.assertIn("## 設計｜観測と判定を分ける", lint.standalone_texts(deck)[0][1])
+
+
+class HookOwnership(unittest.TestCase):
+    """Stop hook は、このセッションが書き換えたデッキだけを止める（同じ作業ツリーの他のセッションの書きかけで止めない）。"""
+
+    def setUp(self):
+        import json
+        self.json = json
+        self.tmp = Path(tempfile.mkdtemp())
+        self.decks = []
+        for name in ("a-mine", "b-edited", "c-read-only", "d-other"):
+            d = self.tmp / "decks" / name
+            d.mkdir(parents=True)
+            (d / "index.qmd").write_text("x\n", encoding="utf-8")
+            self.decks.append(d / "index.qmd")
+
+    def transcript(self, uses: list[tuple[str, dict, str]]) -> Path:
+        t = self.tmp / "t.jsonl"
+        with t.open("w", encoding="utf-8") as f:
+            for name, inp, cwd in uses:
+                f.write(self.json.dumps({"type": "assistant", "cwd": cwd, "message": {"content": [
+                    {"type": "tool_use", "name": name, "input": inp}]}}, ensure_ascii=False) + "\n")
+        return t
+
+    def test_only_decks_this_session_wrote(self):
+        mine, edited, read_only, _ = (p.parent for p in self.decks)
+        t = self.transcript([
+            ("Bash", {"command": "python3 - <<'EOF'\np='index.qmd'; s=open(p).read()\nopen(p,'w').write(s)\nEOF"}, str(mine)),
+            ("Edit", {"file_path": str(edited / "index.qmd"), "old_string": "x", "new_string": "y"}, str(self.tmp)),
+            ("Bash", {"command": f"grep -n claims {read_only}/index.qmd; awk -F, 'NR>1{{print $1}}' {read_only}/claims.csv 2>/dev/null"},
+             str(self.tmp)),
+        ])
+        got = lint.session_decks(t, self.decks)
+        self.assertEqual([p.parent.name for p in got], ["a-mine", "b-edited"])
+
+    def test_session_that_wrote_no_deck_checks_none(self):
+        t = self.transcript([("Bash", {"command": "ls"}, str(self.tmp))])
+        self.assertEqual(lint.session_decks(t, self.decks), [])
+
+    def test_unreadable_or_unknown_transcript_checks_every_deck(self):
+        self.assertIsNone(lint.session_decks(self.tmp / "missing.jsonl", self.decks))
+        t = self.tmp / "other-format.jsonl"   # tool_use が1つも読めない（記録の形が変わった）
+        t.write_text('{"type": "assistant", "text": "a-mine"}\n', encoding="utf-8")
+        self.assertIsNone(lint.session_decks(t, self.decks))
+
+    def test_second_call_on_the_same_stop_is_skipped(self):
+        t = self.transcript([])
+        session = f"test-{id(self)}"
+        self.assertTrue(lint.first_run(session, str(t)))
+        self.assertFalse(lint.first_run(session, str(t)))
+        with t.open("a", encoding="utf-8") as f:
+            f.write("{}\n")
+        self.assertTrue(lint.first_run(session, str(t)))
 
 
 class Motion(unittest.TestCase):
