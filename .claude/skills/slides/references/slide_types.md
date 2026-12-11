@@ -20,7 +20,7 @@ lint は、知らない型を止め（block）、型に必要な書き方が本�
 | 前と後・現行と変更後・A案とB案 | `pair` | `:::: {.columns .pair}` | 左＝前（灰の見出し）、`[→]{.arrow}`、右＝後（青の縦線と見出し）。前後の関係がない並列なら `.accent-left` |
 | 条件と、満たす／満たさないときの扱い | `outcome` | `::: {.outcome}`（満たすほうに `.accent`） | 左に縦線、1行目＝条件18px、2行目＝結果を太字 |
 | 担当・体制 | `roles` | `:::: {.columns .roles}` | 上辺に青の線、1行目＝担当を太字 |
-| 期間・段階（日程つき） | `timeline` | `figs.timeline(...)` | 工程表。既定は青、注目させる段だけ橙 |
+| 期間・段階（日程つき） | `timeline` | `figs.timeline(...)` か `schedule.draw(...)` | 工程表。既定は青、注目させる段だけ橙。週単位の線表で、日程を本人が qmd で直すなら `schedule.draw("""…""")`（1行1タスク。書き方は `scripts/schedule.py` の冒頭） |
 | 実測値の無い関係の向き | `direction` | `figs.direction(...)` | 「Aを上げるとBが減りCが増える」を棒の向きで。但し書き必須 |
 | 項目×属性の対照 | `table` | Markdown の表、または表を出すセル | 24px・横線1px |
 | 具体例の写真 | `images` | `imgfig.*_figure(...)` か `![…](…)` | SKILL.md「具体例の画像を並べる」 |

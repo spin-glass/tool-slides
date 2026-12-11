@@ -121,7 +121,7 @@ SLIDE_TYPES = {
     "outcome": lambda s: any(".outcome" in a for a in s.divs),
     "number": lambda s: any(re.search(r"\{[^}]*\.big\b", t) for _, t in s.body) or any("parts.stat(" in c for _, c in s.cells),
     "roles": lambda s: any(".roles" in a for a in s.divs),
-    "timeline": lambda s: any("figs.timeline(" in c for _, c in s.cells),
+    "timeline": lambda s: any("figs.timeline(" in c or "schedule.draw(" in c for _, c in s.cells),
     "direction": lambda s: any("figs.direction(" in c for _, c in s.cells),
     "chart": lambda s: any(PLOT_RE.search(c) and not IMGFIG_RE.search(c) for i, c in s.cells if not MERMAID_RE.match(i)),
     "flow": lambda s: any(MERMAID_RE.match(i) for i, _ in s.cells) or any("parts.flow(" in c for _, c in s.cells),
@@ -131,7 +131,7 @@ SLIDE_TYPES = {
 }
 TYPE_MARKUP = {
     "pair": ":::: {.columns .pair}", "outcome": "::: {.outcome}", "number": "parts.stat(...) か [値]{.big}",
-    "roles": ":::: {.columns .roles}", "timeline": "figs.timeline(...)", "direction": "figs.direction(...)",
+    "roles": ":::: {.columns .roles}", "timeline": "figs.timeline(...) か schedule.draw(...)", "direction": "figs.direction(...)",
     "chart": "parts.bars(...)・parts.echart_bars(...)・figs.bars(...) か図を描くセル", "flow": "parts.flow(...)（D2）か {mermaid} のセル",
     "cards": "parts.cards(...) か parts.steps(...)", "table": "Markdown の表",
     "images": "imgfig.*_figure(...) か ![…](…)",
