@@ -34,3 +34,4 @@ decks/**/design/_source/
 experiments/**/_source/
 tools/d2/node_modules/
 decks/**/_flow/
+.render_check.lock/

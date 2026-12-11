@@ -106,6 +106,7 @@ Python は `$SLIDES_PYTHON` → プロジェクトの `.venv` → tool-slides �
 - **本編の各文を、その枚の claim と quote に並べて1文ずつ読む。** 報告に「照らした文N／照らせなかった文K」を書く。claims の block を「別のセッションの表だから」と片付けず、中身（note）を読む。原文と違う語は `terms` 列に「デックの語=原文の語」
 - 本編に不要な素材は `<!-- appendix -->` の後ろへ（budget と密度制限の外）。ただし判断の根拠（図・実例）は付録へ逃がさず、減らすのは文
 - 最後の枚は、聴衆にしてほしい行動をタイトルに書いて終える
+- 一次データ（ログ・JSON・クエリの出力など）の集計はデッキのフォルダの `prepare.py` に置いて `data/*.csv` へ書き、qmd のセルは `data/` を読むだけにする（描画が速くなり、一次データが動いても描画が止まらない。assert は prepare.py 側に、タイトルの数字との照合だけ qmd 側に置く）
 - 数値・表・グラフはコードセルで計算・描画し、手で写さない。写真の枚数・タイトルの数字・標本（分母）・確かめられない値の書き方は `references/phases.md` のフェーズ3
 - 具体例の画像で説明するときは `references/images.md` の手順に従う（元の写真で1枚ずつ見る、確認の表 `data/look.csv`、`imgfig.claim`）
 
@@ -115,7 +116,7 @@ Python は `$SLIDES_PYTHON` → プロジェクトの `.venv` → tool-slides �
 2. 直すのは違反した枚だけ。デッキ全体を再生成しない
 3. `lint_slides.py --standalone <デッキ>` で各枚の見える文を1枚1ファイルに書き出し、サブエージェント `slide-reader` に1枚ずつ（他の枚を渡さずに）読ませる。「通じない語」が返った枚は、その枚の中で中身に言い換えて読ませ直す
 4. 写真を並べた枚は、主張ごとに元の写真（`imgfig.py sheet`）で1件ずつ確かめる。縮小画像で済ませない
-5. `render_check.sh <デッキ>` で全枚を PNG にして全枚を Read で見る。出た WARNING は0件にする（増えたら原因を見る）
+5. `check_deck.sh <デッキ> [--prepare]` で lint → 描画 → 全枚の PNG を1回で回し、全枚を Read で見る（中身は `lint_slides.py` と `render_check.sh`。block があれば描画しない）。出た WARNING は0件にする（増えたら原因を見る）。直している途中は `--only 5` で直した枚だけを撮り直せる（検収では使わない）
 6. `quarto render` で出力する。PDF は `render_check.sh <デッキ> --pdf`。公開は tool-slides の `scripts/publish.sh`（中のデッキだけ）
 7. Stop hook に block されたら、書かれた枚だけを直す
 8. 検査は段階に分ける: 編集ごとは描画しない検査、図やレイアウトを変えたら描画、区切りではサブエージェントで全枚の目視と出典の照合

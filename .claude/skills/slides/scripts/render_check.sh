@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # quarto render（revealjs）→ Chrome headless で全スライドを 1280x720 の PNG にする。
 # 出力: <deck>/_check/slide-NN.png（Read で全枚を目視する）
-# 使い方: render_check.sh <deck> [--pdf]   （index.qmd を含むフォルダ、または .qmd のパス）
+# 使い方: render_check.sh <deck> [--pdf] [--only N[,M...]]   （index.qmd を含むフォルダ、または .qmd のパス）
 #   --pdf: 検収した PNG を1枚1ページに綴じた PDF を <deck>/<フォルダ名>.pdf に書く。文字は選択できないが、
 #          画面と同じ見た目になる（?print-pdf は縦長の枚を2ページに分け、ページ数がずれる）
+#   --only: スクショを撮る枚を絞る（例 --only 5 や --only 5,13。1 から数える）。1枚につき Chrome を1つ起動するので、
+#          直した枚だけを見たいときの待ち時間が減る。既にある PNG は消さずに、指定した枚だけ撮り直す。
+#          下端のはみ出しの計測は1回の Chrome で全枚ぶん行うため、絞っても結果は変わらない。
+#          検収（全枚の目視）では使わない。直している途中の確認に使う
 #
 # デッキが Quarto プロジェクト（_quarto.yml を持つフォルダ）の中にあれば、そのプロジェクトで描画する。
 # 外にあるときは、このスキルのリポジトリの _quarto.yml・theme・filters で一時プロジェクトを組んで描画し、
@@ -13,15 +17,36 @@ set -euo pipefail
 SKILL_DIR="$(cd -P "$(dirname "$0")/.." && pwd)"   # シンボリックリンク経由でも実体を指す
 REPO="$(cd -P "$SKILL_DIR/../../.." && pwd)"       # <repo>/.claude/skills/slides の3つ上
 
+USAGE="usage: render_check.sh <deck> [--pdf] [--only N[,M...]]"
 PDF=0
-ARGS=()
-for a in "$@"; do
-  case "$a" in
+ONLY=""
+TARGET=""
+while (($#)); do
+  case "$1" in
     --pdf) PDF=1 ;;
-    *) ARGS+=("$a") ;;
+    --only) ONLY="${2:?--only には枚の番号を渡す（例 --only 5,13）}"; shift ;;
+    --only=*) ONLY="${1#--only=}" ;;
+    -*) echo "知らないオプション: $1"$'\n'"$USAGE" >&2; exit 1 ;;   # 黙って捨てると、全枚を撮って待たせる
+    *) [[ -z "$TARGET" ]] || { echo "デッキは1つだけ渡す: $TARGET と $1"$'\n'"$USAGE" >&2; exit 1; }
+       TARGET="$1" ;;
   esac
+  shift
 done
-TARGET="${ARGS[0]:?usage: render_check.sh <deck> [--pdf]}"
+[[ -n "$TARGET" ]] || { echo "$USAGE" >&2; exit 1; }
+[[ -z "$ONLY" || "$ONLY" =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo "--only は 1 から始まる枚の番号をカンマで区切る: $ONLY" >&2; exit 1; }
+if [[ -n "$ONLY" && "$PDF" == 1 ]]; then
+  echo "--only と --pdf は一緒に使えない（PDF は全枚の PNG から綴じる）" >&2; exit 1
+fi
+if [[ -n "$ONLY" ]]; then   # 05 のような先頭の0を取り、0 を弾く
+  norm=""
+  IFS=, read -r -a nums <<< "$ONLY"
+  for x in "${nums[@]}"; do
+    x=$((10#$x))
+    [[ "$x" -ge 1 ]] || { echo "--only の枚の番号は 1 から: $ONLY" >&2; exit 1; }
+    norm="${norm:+$norm,}$x"
+  done
+  ONLY="$norm"
+fi
 [[ -d "$TARGET" ]] && TARGET="$TARGET/index.qmd"
 [[ -f "$TARGET" ]] || { echo "not found: $TARGET" >&2; exit 1; }
 QMD="$(cd "$(dirname "$TARGET")" && pwd)/$(basename "$TARGET")"
@@ -58,6 +83,29 @@ if [[ -z "$CHROME" ]]; then
 fi
 [[ -n "$CHROME" ]] || { echo "Chrome が見つからない（CHROME=... で指定）" >&2; exit 1; }
 
+TMP_PROJECT=""
+LOCK=""
+# if で書く（`[[ … ]] && …` だと、空のときの偽が set -e の下で終了コード1になる）
+cleanup() {
+  if [[ -n "$TMP_PROJECT" ]]; then rm -rf "$TMP_PROJECT"; fi
+  if [[ -n "$LOCK" ]]; then rm -rf "$LOCK"; fi
+}
+trap cleanup EXIT
+
+# 同じデッキ・同じプロジェクトを2つのセッションが同時に描画すると、出力先と _freeze が
+# ぶつかって、空の出力のまま終わったり Chrome が待ち続けたりする。先に走っている方を待つ。
+# 前回の記録（imgfig.jsonl）を読む前に取る（待つ間に別の描画が書き換えた記録を読まないため）。
+# mkdir は在れば失敗するので、ロックの取り合いに使える（flock は macOS に無い）
+LOCK_DIR="${PROJECT:-$DECK_DIR}/.render_check.lock"
+for ((t = 0; t < 180; t++)); do
+  if mkdir "$LOCK_DIR" 2>/dev/null; then LOCK="$LOCK_DIR"; break; fi
+  if [[ "$t" == 0 ]]; then echo "別の描画が走っている（${LOCK_DIR}）。終わるまで待つ…" >&2; fi
+  sleep 2
+done
+if [[ -z "$LOCK" ]]; then
+  echo "別の描画が6分たっても終わらない。残骸なら ${LOCK_DIR} を消す" >&2; exit 1
+fi
+
 # imgfig の図ごとの大きさは、セルの実行時に IMGFIG_REPORT へ書き出される。
 # セルが再実行されなかったとき（freeze で変更なし）は、前回の記録をそのまま使う。
 REPORT="$OUT/imgfig.jsonl"
@@ -72,11 +120,6 @@ find_html() {  # $1 = プロジェクト根, $2 = 根からの相対パス（.qm
   done
   return 1
 }
-
-TMP_PROJECT=""
-# if で書く（`[[ … ]] && …` だと、空のときの偽が set -e の下で終了コード1になる）
-cleanup() { if [[ -n "$TMP_PROJECT" ]]; then rm -rf "$TMP_PROJECT"; fi; }
-trap cleanup EXIT
 
 if [[ -n "$PROJECT" ]]; then
   REL="${QMD#"$PROJECT"/}"
@@ -115,7 +158,8 @@ fi
 
 # どの版の tool-slides（テーマ・部品）で描いたかを記録に残す（別の置き場のデッキで、古い版のまま描いていても気づけるように）
 echo "tool-slides: ${REPO} @ $(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo '(git なし)') / quarto $(quarto --version 2>/dev/null)"
-rm -rf "$OUT" && mkdir -p "$OUT"
+if [[ -z "$ONLY" ]]; then rm -rf "$OUT"; fi   # --only は既にある PNG を残す（撮り直すのは指定した枚だけ）
+mkdir -p "$OUT"
 if [[ -s "$NEW" ]]; then cp "$NEW" "$REPORT"; elif [[ -n "$PREV" ]]; then printf '%s\n' "$PREV" > "$REPORT"; fi
 # スライド数 = タイトルスライド + 各 section.slide（縦スタックは使わない前提）
 N=$(grep -oE '<section[^>]*class="[^"]*(quarto-title-block|slide level)' "$HTML" | wc -l | tr -d ' ')
@@ -131,16 +175,27 @@ i = html.find("<head>")
 tag = "<script>window.SLIDES_STATIC = true;</script>"
 open(dst, "w", encoding="utf-8").write(html[:i + 6] + tag + html[i + 6:] if i >= 0 else tag + html)
 PYEOF
+shots=0
 for ((i = 0; i < N; i++)); do
+  if [[ -n "$ONLY" ]] && [[ ",$ONLY," != *",$((i + 1)),"* ]]; then continue; fi
   "$CHROME" --headless=new --disable-gpu --hide-scrollbars --window-size=1280,720 \
     --run-all-compositor-stages-before-draw --virtual-time-budget=8000 \
     --screenshot="$OUT/slide-$(printf %02d $((i + 1))).png" "file://$STATIC_HTML#/$i" >/dev/null 2>&1 &
-  # 並列は4本まで
-  (( (i + 1) % 4 == 0 )) && wait
+  shots=$((shots + 1))
+  if (( shots % 4 == 0 )); then wait; fi   # 並列は4本まで（i ではなく撮った枚数で数える）
 done
 wait
 rm -f "$STATIC_HTML"
-echo "$N slides -> $OUT"
+if [[ -n "$ONLY" ]]; then
+  # 全角文字が続く位置は ${…} で囲む（$OUT（ だと「OUT（」という名前として読まれる）
+  echo "$shots/$N slides -> ${OUT}（--only ${ONLY}。他の枚の PNG は前のまま）"
+  IFS=, read -r -a nums <<< "$ONLY"
+  for x in "${nums[@]}"; do
+    if [[ "$x" -gt "$N" ]]; then echo "WARNING --only の ${x} に当たる枚が無い（この資料は ${N} 枚）" >&2; fi
+  done
+else
+  echo "$N slides -> $OUT"
+fi
 ls "$OUT"/slide-*.png
 
 # 本文が下端を越える枚と、本文が出典行・確認点の帯（position: absolute の要素）に重なる枚を測る（図の高さを手で決めると、本文が1行増えたときに後から溢れる）。

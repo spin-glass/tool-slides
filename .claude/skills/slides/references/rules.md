@@ -40,7 +40,7 @@
 
 発表に使うデッキには書かない。緩めた分は文の量が増えるだけで、1枚＝主張1つ・アクションタイトル・budget は変わらない。
 
-warning（止めないが直す）: 型が無い（type-missing）・型の書き方が本文に無い（type-markup）・本文に `style=` を直接書く（inline-style）・テーマに定義の無いクラスを書く（class-undefined。例 `{.e4}` は見た目が変わらず素通りする）・`{python}` のセルに `#| fig-width`/`#| fig-height` を書く（cell-fig-size。Jupyter では効かない）、承認後に本編のタイトルが変わった・枚が増えた（approved-title-changed）、行動が「選ぶ・判断する」のデッキで最後の枚に図も表も無い（action-evidence）、標本を宣言したデッキで数字のある枚に宣言が無い（denominator-missing）、`motion: false` のデッキに段階送り（fragment・`data-ig-step`・並び替え・incremental）がある（motion-steps。最初から全部出る）、バズワード、ヘッジ・言い訳・メタ前置き（1枚2個以上、または本編で0.3個/枚超）、画像の代替テキストなし、図を描くセルに `#| fig-alt:` なし、画像を並べた図に選び方（すべて・等間隔・上位・無作為など）の記載なし。
+warning（止めないが直す）: 型が無い（type-missing）・型の書き方が本文に無い（type-markup）・本文に `style=` を直接書く（inline-style）・テーマに定義の無いクラスを書く（class-undefined。例 `{.e4}` は見た目が変わらず素通りする）・`{python}` のセルに `#| fig-width`/`#| fig-height` を書く（cell-fig-size。Jupyter では効かない）、承認後に本編のタイトルが変わった・枚が増えた（approved-title-changed）、行動が「選ぶ・判断する」のデッキで最後の枚に図も表も無い（action-evidence）、標本を宣言したデッキで数字のある枚に宣言が無い（denominator-missing）、`motion: false` のデッキに段階送り（fragment・`data-ig-step`・並び替え・incremental）がある（motion-steps。最初から全部出る）、バズワード、ヘッジ・言い訳・メタ前置き（1枚2個以上、または本編で0.3個/枚超）、画像の代替テキストなし、図を描くセルに `#| fig-alt:` なし、画像を並べた図に選び方（すべて・等間隔・上位・無作為など）の記載なし、`{python}` のセルで定義したのにどこにも使わない名前（unused-name。枚を外したあとの計算の残り。`_` で始まる名前・組で受ける代入・import は数えない）。
 語彙は `references/ng_words.md`、根拠は `references/evidence.md`。閾値は最初の2〜3デッキで較正する。
 
 このスキルの frontmatter の `hooks` は Claude Code だけが読む（プロジェクトの `.claude/skills/slides` → `~/.claude/skills/slides` の順に lint を探し、どちらも無ければ何もしない）。

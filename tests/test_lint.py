@@ -390,3 +390,30 @@ class Motion(unittest.TestCase):
         self.assertNotIn(("warning", "motion-steps"), found)
         _, found = self.deck("motion: false\nincremental: true\n")
         self.assertIn(("warning", "motion-steps"), found)
+
+
+class UnusedNames(unittest.TestCase):
+    """枚を外したあとも一次データを読む計算がセルに残り、データが動いて描画が止まった。"""
+
+    def issues(self, cell: str, body: str = "- 事実\n"):
+        d = Path(tempfile.mkdtemp())
+        text = deck_text("```{python}\n#| include: false\n" + cell + "\n```\n\n"
+                         "## 一つ目の枚は短い事実を述べる\n\n<!-- type: text -->\n\n" + body)
+        (d / "index.qmd").write_text(text, encoding="utf-8")
+        return [i for i in lint.check_deck(lint.parse_deck(d / "index.qmd"), NG) if i.rule == "unused-name"]
+
+    def test_unused_assignment_and_function(self):
+        found = self.issues("import json\nN = 3\nLEFT = json.loads('1')\ndef m(x):\n    return x")
+        self.assertEqual(len(found), 1)
+        self.assertIn("N、LEFT、m", found[0].message)
+        self.assertEqual(found[0].severity, "warning")
+
+    def test_used_in_cell_or_inline_is_quiet(self):
+        self.assertEqual(self.issues("N = 3\nassert N == 3"), [])
+        self.assertEqual(self.issues("N = 3", body="- 全部で `{python} N` 件\n"), [])
+        self.assertEqual(self.issues("_tmp = 1"), [])
+
+    def test_idioms_are_quiet(self):
+        """組で受ける代入の使わない片方、読み込むだけで効く import、セルの設定の !expr は数えない。"""
+        self.assertEqual(self.issues("import japanize_matplotlib\nfig, ax = (1, 2)\nprint(ax)"), [])
+        self.assertEqual(self.issues("W = 6\n#| fig-width: !expr W"), [])
