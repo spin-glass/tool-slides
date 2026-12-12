@@ -44,8 +44,8 @@ class Parse(unittest.TestCase):
         self.assertEqual((r.start, r.length), (8, 2))
 
     def test_section_and_comment(self):
-        rows = self.rows("[柱]  # 見出し\nMust 11/2-11/6 名前 に 空白\n# 注釈だけの行\n")
-        self.assertEqual([(r.name, r.kind) for r in rows], [("柱", None), ("名前 に 空白", "Must")])
+        rows = self.rows("[区切り]  # 見出し\nMust 11/2-11/6 名前 に 空白\n# 注釈だけの行\n")
+        self.assertEqual([(r.name, r.kind) for r in rows], [("区切り", None), ("名前 に 空白", "Must")])
 
     def test_errors_name_the_line(self):
         for body, word in [("Mast 11/2-11/6 a", "区分"), ("Must 11/6-11/2 a", "終わり"),
@@ -74,7 +74,7 @@ class Draw(unittest.TestCase):
         plt.close("all")
 
     def test_draws_colored_labels(self):
-        ax = schedule.draw(HEAD + "[柱]\nMust 11/2-11/6 a\nShould 12/21- b")
+        ax = schedule.draw(HEAD + "[区切り]\nMust 11/2-11/6 a\nShould 12/21- b")
         colors = [t.get_color() for t in ax.get_yticklabels()]
         self.assertEqual(colors[1:], [schedule.figs.BLUE, schedule.figs.ORANGE])
 

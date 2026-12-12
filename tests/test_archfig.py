@@ -23,7 +23,7 @@ import lint_slides as lint  # noqa: E402
 
 EXAMPLE = """
 列間 0.6 0.45 1.1
-凡例 橙の点線＝まだ無いもの（札に理由）
+凡例 橙の点線＝まだ無いもの（ラベルに理由）
 枠 prd 1-3,0-1  example-prod
 箱 usr 0,0      -                利用者｜ブラウザ
 箱 api 1,0      cloud-run        Cloud Run｜API

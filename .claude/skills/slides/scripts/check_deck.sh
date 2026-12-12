@@ -5,7 +5,7 @@
 #   --prepare  デッキのフォルダの prepare.py（一次データ → data/*.csv の集計）を先に走らせる。
 #              一次データが変わったときだけ付ける。qmd は data/ を読むだけにしておく
 #   --only/--pdf は render_check.sh にそのまま渡す
-# lint に block があれば描画しない（直してから回す）。終わったら _check/slide-*.png を全枚 Read で見る。
+# lint に block があれば描画しない（修正してから回す）。終わったら _check/slide-*.png を全枚 Read で見る。
 set -euo pipefail
 
 HERE="$(cd -P "$(dirname "$0")" && pwd)"
@@ -67,7 +67,7 @@ python3 "$HERE/lint_slides.py" "$QMD"
 LINT=$?
 set -e
 if [[ "$LINT" != 0 ]]; then
-  echo "lint に block がある。直してから回す（描画はしていない）" >&2
+  echo "lint に block がある。修正してから回す（描画はしていない）" >&2
   exit "$LINT"
 fi
 
