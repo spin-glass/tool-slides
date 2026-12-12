@@ -6,7 +6,7 @@
     期間 4/1-6/24                  # 先頭の週の月曜〜最後の週の月曜。1列が1週
     列名 6/24=7月                  # 列の見出しを差し替える（任意）
     線   4/10 今日                 # 縦の破線（その日の0時の位置）と下の文字。何行でも
-    [画面]                         # 柱の見出し
+    [画面]                         # 区切りの見出し
     Must    4/1-4/12     画面の設計
     Should  4/22-5/24    一覧の絞り込み
     [公開]
@@ -44,7 +44,7 @@ ROW_HEIGHT_IN = 0.4
 @dataclass
 class Row:
     name: str
-    kind: str | None = None          # None は柱の見出し
+    kind: str | None = None          # None は区切りの見出し
     start: float = 0.0               # 週の単位（先頭の週の月曜が0）
     length: float = 0.0
     fade: bool = False               # 終わりを決めない棒

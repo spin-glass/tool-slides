@@ -2,7 +2,7 @@
 # quarto render（revealjs）→ Chrome headless で全スライドを 1280x720 の PNG にする。
 # 出力: <deck>/_check/slide-NN.png（Read で全枚を目視する）
 # 使い方: render_check.sh <deck> [--pdf] [--only N[,M...]]   （index.qmd を含むフォルダ、または .qmd のパス）
-#   --pdf: 検収した PNG を1枚1ページに綴じた PDF を <deck>/<フォルダ名>.pdf に書く。文字は選択できないが、
+#   --pdf: 検収した PNG を1枚1ページにまとめた PDF を <deck>/<フォルダ名>.pdf に書く。文字は選択できないが、
 #          画面と同じ見た目になる（?print-pdf は縦長の枚を2ページに分け、ページ数がずれる）
 #   --only: スクショを撮る枚を絞る（例 --only 5 や --only 5,13。1 から数える）。1枚につき Chrome を1つ起動するので、
 #          直した枚だけを見たいときの待ち時間が減る。既にある PNG は消さずに、指定した枚だけ撮り直す。
@@ -35,7 +35,7 @@ done
 [[ -n "$TARGET" ]] || { echo "$USAGE" >&2; exit 1; }
 [[ -z "$ONLY" || "$ONLY" =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo "--only は 1 から始まる枚の番号をカンマで区切る: $ONLY" >&2; exit 1; }
 if [[ -n "$ONLY" && "$PDF" == 1 ]]; then
-  echo "--only と --pdf は一緒に使えない（PDF は全枚の PNG から綴じる）" >&2; exit 1
+  echo "--only と --pdf は一緒に使えない（PDF は全枚の PNG からまとめて作る）" >&2; exit 1
 fi
 if [[ -n "$ONLY" ]]; then   # 05 のような先頭の0を取り、0 を弾く
   norm=""
@@ -93,7 +93,7 @@ cleanup() {
 trap cleanup EXIT
 
 # 同じデッキ・同じプロジェクトを2つのセッションが同時に描画すると、出力先と _freeze が
-# ぶつかって、空の出力のまま終わったり Chrome が待ち続けたりする。先に走っている方を待つ。
+# 競合して、空の出力のまま終わったり Chrome が待ち続けたりする。先に走っている方を待つ。
 # 前回の記録（imgfig.jsonl）を読む前に取る（待つ間に別の描画が書き換えた記録を読まないため）。
 # mkdir は在れば失敗するので、ロックの取り合いに使える（flock は macOS に無い）
 LOCK_DIR="${PROJECT:-$DECK_DIR}/.render_check.lock"
@@ -149,7 +149,7 @@ else
   (cd "$TMP_PROJECT" && IMGFIG_REPORT="$NEW" quarto render "$REL" --to revealjs --quiet -M embed-resources:true)
   RENDER_HTML="$(find_html "$TMP_PROJECT" "$REL")" || { echo "HTML が出力されていない（一時プロジェクト）" >&2; exit 1; }
   HTML="${QMD%.qmd}.html"
-  # Quarto が一時プロジェクトの _output ではなく入力の隣へ出す場合もあるため、同じファイルなら複写しない
+  # Quarto が一時プロジェクトの _output ではなく入力の隣へ出す場合もあるため、同じファイルならコピーしない
   if [[ "$(cd "$(dirname "$RENDER_HTML")" && pwd -P)/$(basename "$RENDER_HTML")" != "$(cd "$DECK_DIR" && pwd -P)/$(basename "$HTML")" ]]; then
     cp "$RENDER_HTML" "$HTML"
   fi
@@ -165,7 +165,7 @@ if git -C "$REPO" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   BR="$(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
   BEHIND="$(git -C "$REPO" rev-list --count HEAD..origin/main 2>/dev/null || echo 0)"
   if [[ "$BEHIND" -gt 0 ]]; then
-    echo "WARNING tool-slides が origin/main より ${BEHIND} コミット遅れている（(cd $REPO && git pull) で上げる。大元で直した決まりが届いていない）"
+    echo "WARNING tool-slides が origin/main より ${BEHIND} コミット遅れている（(cd $REPO && git pull) で更新する。大元で直した決まりが届いていない）"
   fi
   if [[ -n "$BR" && "$BR" != "main" && "$BR" != "HEAD" ]]; then
     echo "NOTE tool-slides の作業ツリーが main でないブランチ（${BR}）にいる"
@@ -352,7 +352,7 @@ fi
 # 検収した PNG から PDF を作る（--pdf）。画面と同じ見た目・同じ枚数になる
 if [[ "$PDF" == 1 ]]; then
   if grep -qE '\.scrollable\b|scrollable:[[:space:]]*true' "$QMD"; then
-    echo "WARNING 縦にスクロールする枚（.scrollable）がある。この PDF は1枚を 1280x720 の1ページに綴じるので、下が切れる。枚を分けるか、全部を載せたいなら quarto の PDF 出力を使う"
+    echo "WARNING 縦にスクロールする枚（.scrollable）がある。この PDF は1枚を 1280x720 の1ページにまとめるので、下が切れる。枚を分けるか、全部を載せたいなら quarto の PDF 出力を使う"
   fi
   PDF_OUT="$DECK_DIR/$(basename "$DECK_DIR").pdf"
   "$PY" - "$OUT" "$PDF_OUT" <<'PYEOF'
@@ -362,6 +362,6 @@ from PIL import Image
 pngs = sorted(Path(sys.argv[1]).glob("slide-*.png"))
 pages = [Image.open(p).convert("RGB") for p in pngs]
 pages[0].save(sys.argv[2], save_all=True, append_images=pages[1:], resolution=96)
-print(f"PDF -> {sys.argv[2]}（{len(pages)} ページ。検収した PNG を綴じたもの）")
+print(f"PDF -> {sys.argv[2]}（{len(pages)} ページ。検収した PNG をまとめたもの）")
 PYEOF
 fi

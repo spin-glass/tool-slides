@@ -3,7 +3,7 @@
 figs.py（matplotlib の静止図）と同じ思想で、数値はセルで計算した値をそのまま渡す（手で写さない）。
 revealjs では theme/motion-gsap.html（GSAP）が枚を開くたびに動かし（棒が伸びる・数字が数え上がる・人アイコンが順に出る・線を描く）、
 render_check.sh の全枚スクショと reveal.js の ?print-pdf では動かさずに最終状態で描く（theme/motion-gsap.html）。pptx/beamer では文字だけになるので、
-pptx/PDF を主な配布形にするデッキでは従来の figs.* を使う（PDF は render_check のスクショ綴じなら見た目は同じ）。
+pptx/PDF を主な配布形にするデッキでは従来の figs.* を使う（PDF は render_check のスクショをまとめた PDF なら見た目は同じ）。
 
     import parts
     print(parts.badge("第6章", "ジョグの最後に、\\n毎回ダッシュする"))

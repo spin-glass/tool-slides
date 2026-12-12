@@ -68,7 +68,7 @@ Devin は互換として `~/.claude/skills/` を読むので、上のリンク�
 | 各枚の見える文を1枚1ファイルに（単体で通じるかの読者テスト用） | `python3 .claude/skills/slides/scripts/lint_slides.py --standalone decks/<name>/index.qmd` → `decks/<name>/_check/standalone/slide-NN.md` を `slide-reader` に1枚ずつ渡す |
 | 全枚スクショ | `.claude/skills/slides/scripts/render_check.sh decks/<name>` → `decks/<name>/_check/slide-NN.png`（`--only 5,13` で指定した枚だけ撮り直す） |
 | lint → 描画を1回で | `.claude/skills/slides/scripts/check_deck.sh decks/<name> [--prepare]`（lint に block があれば描画しない。`--prepare` は先に `prepare.py`） |
-| PDF（画面と同じ見た目） | `.claude/skills/slides/scripts/render_check.sh decks/<name> --pdf` → `decks/<name>/<name>.pdf`（検収した PNG を綴じる） |
+| PDF（画面と同じ見た目） | `.claude/skills/slides/scripts/render_check.sh decks/<name> --pdf` → `decks/<name>/<name>.pdf`（検収した PNG をまとめる） |
 | 出力 | `QUARTO_PYTHON=.venv/bin/python quarto render decks/<name>/index.qmd`（`--to revealjs` / `pptx` / `beamer`） |
 | 群ごとに画像を並べた図を作る | `.venv/bin/python .claude/skills/slides/scripts/imgfig.py groups --table table.csv --thumbs thumbs/ --by true,pred --out groups.png`（ほかに `matrix`、閾値用の `moved`） |
 | 設計書の検査（章参照・章ごとの図・Mermaid を PNG に） | `python3 .claude/skills/design-doc/scripts/check_doc.py --render decks/<name>/design/<doc>.md` → `design/_check/<doc>-fig-NN.png` |

@@ -4,7 +4,7 @@
     import archfig
     _ = archfig.draw(\"\"\"
     列間 0.6 0.45 1.1
-    凡例 橙の点線＝まだ無いもの（札に理由）
+    凡例 橙の点線＝まだ無いもの（ラベルに理由）
     枠 prd 1-3,0-1  example-prod
     箱 usr 0,0      -                利用者｜ブラウザ
     箱 api 1,0      cloud-run        Cloud Run｜API
@@ -19,19 +19,19 @@
     \"\"\", icons="icons")
 
 1行に1つ。`#` から後ろは注釈。
-- `箱 名 列,行 アイコン 名前｜説明｜説明 [札]`: 列・行は0から数え、`1-2` で2つにまたがる。アイコンは
+- `箱 名 列,行 アイコン 名前｜説明｜説明 [ラベル]`: 列・行は0から数え、`1-2` で2つにまたがる。アイコンは
   `python3 archfig.py list` のキーか `-`（アイコン無し）。名前の `／` で改行する。アイコンの箱は、名前の先頭に
   プロダクト名を書く（アイコンがプロダクトと合わなければ止める）
-- `枠 名 列,行 見出し [札]`: プロジェクト・環境の囲み。`[青]` は線を引かずに薄い青の地で塗る。`[灰]` の枠の中の箱は灰
-- `矢印 名 > 名 文字 [印]`: `>` は右の箱へ、`<` は左の箱へ、`<>` は両向き。文字は省略できる
-- 札と印: `灰`＝今の仕組み（灰の地）、`点線`＝まだ無い・確認していない（橙の点線）。箱と枠のそれ以外の `[…]` は
-  橙の札（点線も付く。「未作成」「未確認」など理由を書く）。矢印の印は `灰`・`点線` だけ
+- `枠 名 列,行 見出し [ラベル]`: プロジェクト・環境の囲み。`[青]` は線を引かずに薄い青の地で塗る。`[灰]` の枠の中の箱は灰
+- `矢印 名 > 名 文字 [指定]`: `>` は右の箱へ、`<` は左の箱へ、`<>` は両向き。文字は省略できる
+- ラベルと指定: `灰`＝今の仕組み（灰の地）、`点線`＝まだ無い・確認していない（橙の点線）。箱と枠のそれ以外の `[…]` は
+  橙のラベル（点線も付く。「未作成」「未確認」など理由を書く）。矢印に付けられる指定は `灰`・`点線` だけ
 - 頭の行: `幅`（図の幅、インチ。既定13.3）・`列幅`（列の幅の比）・`列間`・`行高`・`行間`（1つか、列・行ごと）・
   `凡例`（何行でも）・`凡例の位置 列,行`（空いたマスに置く。既定は図の下）・`表示の幅`（インチ。`幅` で組んだ図を、
   文字ごとこの幅に縮めて出す）
 
 描けない構成（重なる箱、ほかの箱を横切る矢印、収まらない文字、合わないアイコンなど）は ArchError で止める。
-止めたら qmd のテキストを直す。
+止めたら qmd のテキストを修正する。
 
 アイコン（Google Cloud の公式アイコン）はリポジトリに入れない:
     python3 archfig.py fetch --out <空のフォルダ>                   # 公式の zip と対応表の PDF を取る（中のスクリプトは実行しない）
@@ -261,7 +261,7 @@ def _item(kind: str, ln: int, tokens: list[str], rest: str) -> Item:
         else:
             badges.append(mk)
     if len(badges) > 1:
-        raise ArchError(f"{ln}行目: 札は1つだけ: {badges}")
+        raise ArchError(f"{ln}行目: ラベルは1つだけ: {badges}")
     if badges:
         it.badge, it.dashed = badges[0], True
     if kind == "箱":
@@ -296,13 +296,13 @@ def parse(text: str) -> Diagram:
             n = 4 if key == "箱" else 3
             tokens = line.split(maxsplit=n)
             if len(tokens) < n + 1:
-                form = "箱 名 列,行 アイコン 名前｜説明 [札]" if key == "箱" else "枠 名 列,行 見出し [札]"
+                form = "箱 名 列,行 アイコン 名前｜説明 [ラベル]" if key == "箱" else "枠 名 列,行 見出し [ラベル]"
                 raise ArchError(f"{ln}行目: `{form}` の形で書く: {line!r}")
             (boxes if key == "箱" else zones).append(_item(key, ln, tokens[:n], tokens[n]))
         elif key == "矢印":
             tokens = line.split(maxsplit=4)
             if len(tokens) < 4 or tokens[2] not in (">", "<", "<>"):
-                raise ArchError(f"{ln}行目: `矢印 名 > 名 文字 [印]`（向きは > < <>）の形で書く: {line!r}")
+                raise ArchError(f"{ln}行目: `矢印 名 > 名 文字 [指定]`（向きは > < <>）の形で書く: {line!r}")
             label, marks = _marks(tokens[4] if len(tokens) > 4 else "")
             bad = [m for m in marks if m not in ("灰", "点線")]
             if bad:
@@ -405,7 +405,7 @@ def _validate(d: Diagram) -> None:
     marked = [it.line for it in d.zones + d.boxes if it.gray or it.dashed or it.badge] + \
              [e.line for e in d.edges if e.gray or e.dashed]
     if marked and not d.legend:
-        raise ArchError(f"{min(marked)}行目: 灰・点線・札を使うなら `凡例` で意味を書く（例 `凡例 橙の点線＝まだ無いもの`）")
+        raise ArchError(f"{min(marked)}行目: 灰・点線・ラベルを使うなら `凡例` で意味を書く（例 `凡例 橙の点線＝まだ無いもの`）")
 
 
 # ---- 配置と矢印の道 ----
@@ -439,7 +439,7 @@ def layout(d: Diagram) -> Layout:
     if d.legend_at is None and d.legend:
         depth = legend_y + len(d.legend) * SIZE * LINE_H / 72
     height = depth + MARGIN
-    # 凡例の範囲: 既定は図の下。凡例の位置があれば、そのマスと、その上の枠の見出しの段
+    # 凡例の範囲: 既定は図の下。凡例の位置があれば、そのマスと、その上の枠の見出しの部分
     # 箱: (xs[c0][0], height - tops[r1][1], xs[c1][1], height - tops[r0][0])
     # 枠: 箱の矩形を ZPAD だけ広げ、上に ZHEAD を足す
     to_y = lambda top: height - top          # noqa: E731  上からの深さ → 下からの高さ
@@ -460,7 +460,7 @@ def layout(d: Diagram) -> Layout:
 
 
 def route(a, b, others):
-    """箱 a の縁から箱 b の縁への道（点の列）。まっすぐか L 字で、ほかの箱（others）を横切らないもの。無ければ None。"""
+    """箱 a の縁から箱 b の縁への経路（点の列）。まっすぐか L 字で、ほかの箱（others）を横切らないもの。無ければ None。"""
     ax0, ay0, ax1, ay1 = a
     bx0, by0, bx1, by1 = b
     lo, hi = max(ay0, by0), min(ay1, by1)
@@ -542,7 +542,7 @@ def _render(fig, d: Diagram, lay: Layout, icons: Path, k: float = 1.0):
         t = ax.text(x, y, s, ha=ha, va="center", fontsize=fs, color=ORANGE, weight="bold", zorder=6,
                     bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=ORANGE, lw=1.2 * k))
         bb = _inches(ax, t, renderer, SIZE * 0.25)
-        texts.append((owner, f"札「{s}」", bb))
+        texts.append((owner, f"ラベル「{s}」", bb))
         return bb
 
     for z in d.zones:
@@ -556,12 +556,12 @@ def _render(fig, d: Diagram, lay: Layout, icons: Path, k: float = 1.0):
         bb = _inches(ax, t, renderer)
         texts.append((z.id, f"見出し「{z.title}」", bb))
         right = bb.x1
-        if z.badge:                                   # 札は枠の右上（見出しの続きに置くと、下の箱の札とぶつかりやすい）
+        if z.badge:                                   # ラベルは枠の右上（見出しの続きに置くと、下の箱のラベルと重なりやすい）
             zb = badge(x1 - 0.14, y1 - ZHEAD / 2 - 0.03, z.badge, "right", z.id)
             right = bb.x1 + 0.2 + zb.width
         if right > x1 - 0.1:
             raise ArchError(f"{z.line}行目: 枠 {z.id} の見出しが枠の幅に収まらない（{right - x0:.2f} > {x1 - x0 - 0.1:.2f}"
-                            " インチ）。見出しか札を短くする")
+                            " インチ）。見出しかラベルを短くする")
 
     boxes = {b.id: lay.rects[b.id] for b in d.boxes}
     for e in d.edges:
@@ -603,7 +603,7 @@ def _render(fig, d: Diagram, lay: Layout, icons: Path, k: float = 1.0):
             raise ArchError(f"{b.line}行目: 箱 {b.id} の文字が高さに収まらない（要 {block + 2 * VPAD:.2f}、"
                             f"ある {y1 - y0:.2f} インチ）。行高を上げるか、説明を減らす")
         top = (y0 + y1) / 2 + block / 2
-        if b.badge:                                   # 札の下へ、余白のぶんだけ文字を下げる
+        if b.badge:                                   # ラベルの下へ、余白のぶんだけ文字を下げる
             top = max(y0 + VPAD + block, min(top, y1 - 0.25))
         cy = top - head_h / 2
         if b.icon:
@@ -627,7 +627,7 @@ def _render(fig, d: Diagram, lay: Layout, icons: Path, k: float = 1.0):
         if b.badge:
             bb = badge(x1 - 0.1, y1 - 0.09, b.badge, "right", b.id)     # 上の縁にかける（枠の見出しに届かない高さ）
             if bb.x0 < x0 + 0.05:
-                raise ArchError(f"{b.line}行目: 箱 {b.id} の札「{b.badge}」が箱の幅に収まらない。札を短くする")
+                raise ArchError(f"{b.line}行目: 箱 {b.id} のラベル「{b.badge}」が箱の幅に収まらない。ラベルを短くする")
 
     lx0, ly0, lx1, ly1 = lay.legend
     for i, s in enumerate(d.legend):
@@ -640,19 +640,19 @@ def _render(fig, d: Diagram, lay: Layout, icons: Path, k: float = 1.0):
 
     for i, (oa, la, pa) in enumerate(texts):
         for ob, lb, pb in texts[i + 1:]:
-            if not (oa == ob and not ("札" in la or "札" in lb)) and _overlap(pa, pb):
+            if not (oa == ob and not ("ラベル" in la or "ラベル" in lb)) and _overlap(pa, pb):
                 raise ArchError(f"{la}（{oa}）と{lb}（{ob}）が重なる。位置か文字を変える")
     return ax
 
 
 # ---- アイコンの入手（取ってきたものは専用の空のフォルダに置く。中のスクリプトは実行しない） ----
 
-# zip の上にフォルダが1段あっても読む（"<上のフォルダ>/Unique Icons/Cloud Run/PNG/….png"）
+# zip の上にフォルダが1階層あっても読む（"<上のフォルダ>/Unique Icons/Cloud Run/PNG/….png"）
 MEMBER_RE = re.compile(r"(?:[^/]+/)*(?:Unique Icons|Category Icons)/([^/]+)/(PNG|SVG)/[^/]+\.(?:png|svg)", re.I)
 
 
 def extract(zip_path: Path, out: Path) -> dict[str, list[str]]:
-    """zip から PNG・SVG だけを out/png/<キー>.png・out/svg/<キー>.svg に書く。zip の中の名前は道に使わない。"""
+    """zip から PNG・SVG だけを out/png/<キー>.png・out/svg/<キー>.svg に書く。zip の中の名前はパスに使わない。"""
     found: dict[str, list[str]] = {}
     with zipfile.ZipFile(zip_path) as zf:
         for info in zf.infolist():
@@ -707,7 +707,7 @@ def copy(src: Path, dst: Path, keys: list[str]) -> None:
         f = src / "png" / f"{k}.png"
         if not f.is_file():
             raise SystemExit(f"{f} が無い。先に `archfig.py fetch --out {src}`")
-        shutil.copyfile(f, dst / f.name)                        # バイトのまま写す（形と色を変えない）
+        shutil.copyfile(f, dst / f.name)                        # バイトのままコピーする（形と色を変えない）
     head = (src / "SOURCE.txt").read_text(encoding="utf-8").split("\n\n" + NOTICE.splitlines()[0])[0] \
         if (src / "SOURCE.txt").is_file() else "出所の記録が無い（fetch で取ったものを使う）"
     def origin(key):
@@ -719,9 +719,9 @@ def copy(src: Path, dst: Path, keys: list[str]) -> None:
         return f"category-icons.zip の Category Icons/{d}（{page} の対応表で {used or 'この分類'} に使う）"
 
     rows = [f"{p.name}  sha256={sha256(p)}  ← {origin(p.stem)}" for p in sorted(dst.glob("*.png")) if p.stem in CATALOG]
-    (dst / "SOURCE.txt").write_text(f"{head}\n\nこのフォルダのアイコン（変えずに写した）\n" + "\n".join(rows)
+    (dst / "SOURCE.txt").write_text(f"{head}\n\nこのフォルダのアイコン（変えずにコピーした）\n" + "\n".join(rows)
                                     + "\n\n" + NOTICE, encoding="utf-8")
-    print(f"{dst}: {len(keys)} 個を写した。出所は {dst / 'SOURCE.txt'}")
+    print(f"{dst}: {len(keys)} 個をコピーした。出所は {dst / 'SOURCE.txt'}")
 
 
 def list_keys() -> None:
@@ -738,7 +738,7 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch", help="公式の zip と対応表の PDF を空のフォルダに取り、PNG・SVG を取り出す")
     f.add_argument("--out", type=Path, required=True)
-    c = sub.add_parser("copy", help="使うアイコンだけをデッキの icons/ に変えずに写し、出所を SOURCE.txt に書く")
+    c = sub.add_parser("copy", help="使うアイコンだけをデッキの icons/ に変えずにコピーし、出所を SOURCE.txt に書く")
     c.add_argument("--from", dest="src", type=Path, required=True)
     c.add_argument("--to", dest="dst", type=Path, required=True)
     c.add_argument("keys", nargs="+")
